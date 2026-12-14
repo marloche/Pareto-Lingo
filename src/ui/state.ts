@@ -27,7 +27,7 @@ export interface Data {
   store: Store;
 }
 
-export type Route = { tab: 'today' } | { tab: 'progress' } | { tab: 'grammar'; id?: string } | { tab: 'settings'; page?: 'sources' | 'backup' };
+export type Route = { tab: 'today' } | { tab: 'progress' } | { tab: 'listen' } | { tab: 'grammar'; id?: string } | { tab: 'settings'; page?: 'sources' | 'backup' };
 
 export interface Run {
   s: Session;
@@ -40,7 +40,14 @@ export interface Run {
   dictForm?: boolean;
   /** The verdict was "close" because only the tones were wrong (Chinese pinyin). */
   tonesOff?: boolean;
+  /** Handwriting: the letter has been traced and is now written from memory (`revealed`: comparing). */
+  traced: boolean;
+  /** Handwriting: the pen strokes on the pad. */
+  strokes: Stroke[];
 }
+
+/** One pen stroke: points 0–1 across and down the writing pad. */
+export type Stroke = [number, number][];
 
 export interface Done {
   summary: Summary;

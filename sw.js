@@ -39,5 +39,33 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   // ignoreVary: servers may send "Vary: Origin", and module scripts carry an Origin header the precache didn't.
-  e.respondWith(caches.match(req, { ignoreVary: true }).then((hit) => hit || fetch(req)));
+  const range = req.headers.get('range');
+  e.respondWith(caches.match(req, { ignoreVary: true }).then((hit) => (hit ? (range ? partial(hit, range) : hit) : fetch(req))));
 });
+
+// Safari fetches audio in byte ranges ("Range: bytes=0-1" first) and won't play a file when a
+// cached whole-file 200 comes back instead of 206 Partial Content, so slice the cached file.
+async function partial(hit, range) {
+  const blob = await hit.blob();
+  const size = blob.size;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+  if (!m || (m[1] === '' && m[2] === '')) return new Response(blob, { status: 200, headers: hit.headers });
+  let start, end;
+  if (m[1] === '') {
+    start = Math.max(0, size - Number(m[2])); // "bytes=-500": the last 500 bytes
+    end = size - 1;
+  } else {
+    start = Number(m[1]);
+    end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  }
+  if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+  return new Response(blob.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': hit.headers.get('Content-Type') || blob.type,
+      'Content-Range': `bytes ${start}-${end}/${size}`,
+      'Content-Length': String(end - start + 1),
+      'Accept-Ranges': 'bytes',
+    },
+  });
+}

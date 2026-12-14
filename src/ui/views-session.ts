@@ -10,6 +10,8 @@ import { html, raw, type Html } from './html.ts';
 import { icon, mascot } from './icons.ts';
 import { count, interval, pct, wordTags } from './format.ts';
 import { exampleCard, sentence, speakButton } from './parts.ts';
+import { canSpeak } from './speech.ts';
+import { blankLetter, letterForms } from '../core/hand.ts';
 import { langInfo, pickExample, writeTask, type Data, type Done, type Run } from './state.ts';
 
 export const GRADE_LABEL: Record<Grade, string> = { 1: 'Forgot', 2: 'Hard', 3: 'Got it', 4: 'Easy' };
@@ -54,16 +56,58 @@ function wordCard(d: Data, item: Item, chips: Html, o: { meaning: boolean; focus
 const exampleWord = (d: Data, ex: Example) =>
   html`<div class="card exword"><span class="w">${sentence(d, ex)}</span>${speakButton(d, ex.text, true)}<span class="en">${ex.en}</span></div>`;
 
-/** A letter's big card: the letter, its sound hint, and buttons for its recorded name and its sound. */
-function letterCard(d: Data, item: Item, o: { note: boolean; focusGlyph: boolean }): Html {
+/** A letter's buttons: its recorded name, and its sound read by the device voice. */
+function letterPills(d: Data, item: Item): Html {
   const name = item.audio
     ? html`<button class="pill" data-act="play" data-src="${item.audio}" aria-label="Play the letter’s name">${icon('speaker')}Name</button>`
     : '';
   const sound = item.sound
-    ? html`<button class="pill" data-act="speak" data-say="${item.sound}" aria-label="Say its sound: ${item.sound}">${icon('speaker')}Sound <span lang="${d.pack.lang}">${item.sound}</span></button>`
+    ? html`<button class="pill${canSpeak(d.pack.tts) ? '' : ' off'}" data-act="speak" data-say="${item.sound}" aria-label="Say its sound: ${item.sound}">${icon('speaker')}Sound <span lang="${d.pack.lang}">${item.sound}</span></button>`
     : '';
+  return html`<div class="pills">${name}${sound}</div>`;
+}
+
+/** A letter's big card: the letter, its sound hint, and buttons for its recorded name and its sound. */
+function letterCard(d: Data, item: Item, o: { note: boolean; focusGlyph: boolean }): Html {
   return html`<div class="card letter"><div class="glyph" lang="${d.pack.lang}"${o.focusGlyph ? FOCUS : ''}>${item.text}</div>
-    ${o.note ? html`<p class="note"${o.focusGlyph ? '' : FOCUS}>${item.note}</p><div class="pills">${name}${sound}</div>` : ''}</div>`;
+    ${o.note ? html`<p class="note"${o.focusGlyph ? '' : FOCUS}>${item.note}</p>${letterPills(d, item)}` : ''}</div>`;
+}
+
+/**
+ * A pad cell's guide: the letter standing on a baseline, as in a copybook. SVG text sits exactly on its
+ * baseline in any font, so the baseline you write on is the letter's own.
+ */
+const guide = (lang: string, form: string) =>
+  html`<svg class="guide" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><line class="base" x1="6" x2="94" y1="72" y2="72"/><text x="50" y="72" text-anchor="middle" lang="${lang}">${form}</text></svg>`;
+
+const GAP = html`<span class="gap"><span class="sr-only">blank</span></span>`;
+
+/**
+ * Handwriting practice: trace the letter (capital and small), write it from memory with its sound and
+ * some words as clues, then compare: the letter is laid over your writing, and you grade yourself.
+ */
+function handTest(d: Data, run: Run, item: Item, now: Date): Html {
+  const lang = d.pack.lang;
+  const forms = letterForms(item.text);
+  const phase = run.revealed ? 'check' : run.traced ? 'recall' : 'trace';
+  const say =
+    phase === 'trace' ? 'Trace the letter: capital, then small.'
+    : phase === 'recall' ? 'Now write it from memory: capital, then small.'
+    : html`Your writing, with <span class="sr-only">the letter ${item.text}</span><span aria-hidden="true">the letter</span> laid over it. How close was it?`;
+  const words =
+    phase === 'trace' ? ''
+    : html`<div class="gapwords">${item.examples.map((ex) => html`<span><span class="w" lang="${lang}">${phase === 'check' ? sentence(d, ex) : blankLetter(ex.text, forms).map((p) => (p === null ? GAP : p))}</span><span class="en">${ex.en}</span></span>`)}</div>`;
+  return html`<div class="chips"><span class="chip lemon caps">Handwriting</span><span class="chip lav caps">Practice</span></div>
+    <p class="hint hand-say"${FOCUS}>${say}</p>
+    <div class="card hand-cues"><p class="note">${item.note}</p>${letterPills(d, item)}${words}</div>
+    <div class="pad ${phase}">
+      ${forms.map((f, i) => html`<div class="cell"><span class="cap" aria-hidden="true">${i ? 'small' : 'capital'}</span>${guide(lang, f)}</div>`)}
+      <canvas data-pad role="img" aria-label="${phase === 'check' ? 'Your writing' : 'Writing pad: draw with a finger, pen or mouse'}"></canvas>
+    </div>
+    <div class="spacer"></div>
+    ${phase === 'check'
+      ? grades(d, undefined, now, true)
+      : html`<div class="duo"><button class="link" data-act="pad-clear">Clear</button><button class="btn primary" data-act="hand-next">${phase === 'trace' ? 'Now from memory' : 'Check'}</button></div>`}`;
 }
 
 /** Up to three words using the letter (start, middle, end), the letter marked in each. */
@@ -203,7 +247,11 @@ export function sessionView(d: Data, run: Run, now: Date): Html {
   const step = currentStep(run.s);
   const item = step && d.byId.get(step.itemId);
   if (!step || !item) return html`<div class="view session">${progressBar(run)}</div>`;
-  const body = step.kind === 'intro' ? intro(d, run, item) : step.mode === 'write' ? writeTest(d, run, item) : readTest(d, run, item, now);
+  const body =
+    step.kind === 'intro' ? intro(d, run, item)
+    : run.s.hand ? handTest(d, run, item, now)
+    : step.mode === 'write' ? writeTest(d, run, item)
+    : readTest(d, run, item, now);
   return html`<div class="view session">${progressBar(run)}${body}</div>`;
 }
 

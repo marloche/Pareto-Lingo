@@ -4,7 +4,7 @@ A small language-practice app for phone and computer, built on the Pareto princi
 
 **App:** https://marloche.github.io/Pareto-Lingo/
 
-**Status:** Russian works end to end: alphabet, words, grammar, reading and typing tests, progress, offline use and backup (81 unit tests, plus a scripted browser run of every screen). Japanese and Chinese have starter packs (20 words each) to try the app with; not yet tried on an iPhone.
+**Status:** Russian works end to end: alphabet, words, grammar, reading and typing tests, progress, offline use and backup (95 unit tests, plus a scripted browser run of every screen). Japanese and Chinese have starter packs (20 words each) to try the app with; not yet tried on an iPhone.
 
 ## The method
 
@@ -25,10 +25,13 @@ A small language-practice app for phone and computer, built on the Pareto princi
 | iPhone | Open the site in Safari → Share → Add to Home Screen. The home-screen app keeps its own storage, apart from Safari. |
 | Windows | Open the site in Chrome → Install (the icon in the address bar). |
 | Typing tests | Use the device's own keyboard for the language (a one-time setup in the system settings). Russian: stress marks, ё/е and capitals never count against you. Japanese: kana in either script, or the kanji. Chinese: hanzi, or pinyin with tone numbers (ni3) or marks (nǐ); pinyin without tones counts as Hard. |
-| Read aloud | Uses a voice installed on the device only, so nothing you study leaves it. iPhone: Settings → Accessibility → Spoken Content → Voices. Windows: Settings → Time & language → Speech → Add voices. |
+| Read aloud | Uses a voice installed on the device only, so nothing you study leaves it. Without a voice for the language the speaker buttons look switched off, and a tap says where to add one for that device. iPhone: Settings → Accessibility → Spoken Content → Voices (and check the silent switch). Windows: Settings → Time & language → Speech → Add voices (Settings links there), then reopen the app. |
 | Back and Restart | The arrow left of X steps back one card (and takes its grade back, so you can answer again). The circle arrow restarts the lesson from card 1 and takes back every answer in it; it is also on the summary until you leave it. Earlier lessons are never changed. |
 | Practice | Progress → Practice: repeat a past day's lesson (the last 7 study days), or a topic (Alphabet, Words 1–50, 51–100…, Grammar; 20 random cards at a time). Practice never changes when cards come back. |
 | Letters | Name plays a recording of the letter's name; Sound has the device voice say it before a vowel (б → ба). Three common words show the letter at the start, middle and end. |
+| Handwriting | Progress → Practice → Handwriting: letters (10 studied letters at a time, print forms). Trace the faint letter, capital and small; then write it from memory with its sound and some words (the letter left out) as clues; then Check lays the letter over your writing and you grade yourself. Practice only: nothing is saved. Finger, pen or mouse. |
+| Listen | About 10 songs per language, plus channels, podcasts and cartoons made for learners, each from a learner guide (named on the page) with a one-line reason. Each opens a YouTube search (podcasts: a web search) outside the app. Titles only, no lyrics. |
+| Tip of the day | Today shows one learning-habit tip a day (testing yourself, spacing, sleep, subtitles, habits…), each from a study, linked. |
 | Keys (computer) | Space next / show answer · 1–4 grade · Enter check · Backspace back one card · R read aloud (on a letter: its name) · Esc end session |
 | Backup | Settings → Export progress saves one JSON file; Import progress replaces this device's progress with it. Export shows when you last backed up. Once an answer that's in no backup is 7 days old, Today shows a "Back up your progress" chip that opens Export; idle days never trigger it. |
 
@@ -102,12 +105,17 @@ src/core/progress.ts       progress records, settings, study-day dates
 src/core/backup.ts         export / import file
 src/core/answer.ts         checking typed answers
 src/core/session.ts        one session step by step: requeues, progress, summary, pace
+src/core/practice.ts       practice sets: past lessons and topics
+src/core/hand.ts           handwriting practice: which letters, letter forms, words with the letter left out
+src/content/listen.ts      the Listen picks and the guides they come from
+src/content/tips.ts        the daily tips and their studies
 src/lang/                  per-language answer keys (ru, ja, zh)
 src/store.ts               IndexedDB storage (idb)
 src/main.ts                entry: styles, service worker, update notice
 src/app.ts                 loading, routes, drawing, taps and keys, grading, backup
-src/ui/views-tabs.ts       Today, Progress, Grammar, Settings, Sources
-src/ui/views-session.ts    new item, reading test, typing test, summary
+src/ui/views-tabs.ts       Today, Progress, Grammar, Listen, Settings, Sources
+src/ui/views-session.ts    new item, reading test, typing test, handwriting, summary
+src/ui/pad.ts              the handwriting pad (canvas strokes)
 src/ui/state.ts            what the screens read (pack, progress, the running session)
 src/ui/parts.ts            shared pieces: sentences, read-aloud button, coverage ring
 src/ui/html.ts             html`` template that escapes every value
@@ -116,7 +124,7 @@ src/ui/speech.ts           read aloud with on-device voices only
 src/ui/files.ts            save / open the backup file
 src/ui/format.ts           intervals, percentages, dates, word tags
 src/style.css              the look (tokens for light and dark)
-sw.js                      service worker template (offline cache)
+sw.js                      service worker template (offline cache; byte ranges for audio)
 public/manifest.webmanifest, public/icons/   install name and icons
 ```
 

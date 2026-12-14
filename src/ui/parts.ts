@@ -3,6 +3,7 @@ import type { Example } from '../core/types.ts';
 import { html, type Html } from './html.ts';
 import { icon } from './icons.ts';
 import { sayable, type Data } from './state.ts';
+import { canSpeak } from './speech.ts';
 
 /** Target-language text, tagged with its language so screen readers switch voice. */
 export const tl = (d: Data, text: string | Html) => html`<span lang="${d.pack.lang}">${text}</span>`;
@@ -19,9 +20,14 @@ export function sentence(d: Data, ex: Example, mode: 'mark' | 'blank' = 'mark'):
   return tl(d, html`${ex.text.slice(0, a)}${mid}${ex.text.slice(b)}`);
 }
 
-/** Round "read aloud" button; app.ts speaks `text` when it is tapped. */
-export const speakButton = (d: Data, text: string, small = false) =>
-  html`<button class="speak ${small ? 'sm' : ''}" data-act="speak" data-say="${sayable(d, text)}" aria-label="Read aloud">${icon('speaker')}</button>`;
+/**
+ * Round "read aloud" button; app.ts speaks `text` when it is tapped. Without a voice for the language it
+ * looks switched off, and a tap says how to add one.
+ */
+export const speakButton = (d: Data, text: string, small = false) => {
+  const on = canSpeak(d.pack.tts);
+  return html`<button class="speak ${small ? 'sm' : ''}${on ? '' : ' off'}" data-act="speak" data-say="${sayable(d, text)}" aria-label="${on ? 'Read aloud' : `Read aloud: no ${d.pack.name} voice on this device yet`}">${icon('speaker')}</button>`;
+};
 
 const CREDIT: Record<string, string> = { tatoeba: 'Sentences: Tatoeba (CC BY 2.0 FR)' };
 

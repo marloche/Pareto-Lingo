@@ -45,5 +45,30 @@ What the build does to them, and why:
 - **Meanings** are the dictionary's, shortened to fit a card: CC-CEDICT notes and cross-references in brackets are dropped.
 - **Sentences** are the shortest Tatoeba sentences where the word stands on its own (not inside a longer dictionary word), with an English translation, and without digits, Latin letters or quotation marks. Chinese sentences with traditional characters are left out, since the pack is simplified Chinese.
 
+## Listen page and daily tips
+Hand-picked in `src/content/listen.ts` and `src/content/tips.ts`, checked on 2026-12-07. Song titles, artist and channel names are facts and are listed as such; **no lyrics** are included. Each pick's one-line reason is a short paraphrase of the guide it comes from; the guides are linked on the Listen page.
+
+| Guide | Used for |
+|---|---|
+| [Russia Beyond: 12 best songs for learning Russian](https://www.rbth.com/education/332628-songs-learning-russian) (2020) | Russian songs |
+| [FluentU: Learn Russian with music](https://www.fluentu.com/blog/russian/learn-russian-with-music/) | Russian songs |
+| [StoryLearning: Russian YouTube channels](https://storylearning.com/learn/russian/russian-tips/russian-youtube-channels) | Real Russian Club, In Russian From Afar, Russian with Max |
+| [Refold: Russian resources](https://refold.la/resources/russian) | Russian Progress, Лучше, чем люди |
+| [All Language Resources: Comprehensible Russian](https://www.alllanguageresources.com/recommends/comprehensible-russian/) | Comprehensible Russian |
+| [Easy Languages: Easy Russian](https://easy-languages.org/easy-russian) | Easy Russian |
+| [Lingopie: Russian kids' cartoons](https://lingopie.com/blog/russian-kids-cartoons-to-learn-russian/) | Маша и Медведь |
+| [Coto Academy: J-pop songs to learn Japanese](https://cotoacademy.com/top-10-j-pop-group-songs-learn-japanese/) | Japanese songs |
+| [FluentU: Learn Japanese with music](https://www.fluentu.com/blog/japanese/learn-japanese-with-music/) | Japanese songs |
+| [Lingopie: Japanese karaoke songs](https://lingopie.com/blog/japanese-karaoke-songs/) | Japanese songs |
+| [Tofugu: Japanese learning resources database](https://www.tofugu.com/japanese-learning-resources-database/) | Japanese podcasts, channels, しろくまカフェ |
+| [GoEast Mandarin: Mandarin songs](https://goeastmandarin.com/mandarin-songs-to-learn-chinese/) | Chinese songs |
+| [Hacking Chinese: 12 songs](https://www.hackingchinese.com/12-songs-to-learn-chinese-and-expand-your-horizons/) (2012) | Chinese songs |
+| [FluentU: Learn Chinese with songs](https://www.fluentu.com/blog/chinese/learn-chinese-with-songs/) | Chinese songs |
+| [Hacking Chinese: the best YouTube channels](https://www.hackingchinese.com/the-best-youtube-channels-for-learning-chinese/) | Lazy Chinese, BlaBla Chinese, Mandarin Corner |
+| [italki: Chinese cartoons for kids](https://www.italki.com/en/blog/chinese-cartoons-for-kids) | 小猪佩奇 |
+| [FluentU: Chinese cartoon TV shows](https://www.fluentu.com/blog/chinese/learn-chinese-cartoons/) | 喜羊羊与灰太狼 |
+
+**Daily tips:** each tip is a one-sentence summary, in our words, of one study: Roediger & Karpicke 2006; Cepeda et al. 2006; Kornell, Hays & Bjork 2009; MacLeod et al. 2010; Seyll & Content 2021; Dumay & Gaskell 2007; Ludke, Ferreira & Overy 2014; Mitterer & McQueen 2009; Gollwitzer 1999; Lally et al. 2010; Hu & Nation 2000; Atkinson & Raugh 1975; Bjork & Bjork 2011. Links are in `src/content/tips.ts`; Atkinson & Raugh has none, since no copy could be checked.
+
 ## Software
 Bundled into the app: [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT) for scheduling and [idb](https://github.com/jakearchibald/idb) (ISC) for storage.

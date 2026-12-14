@@ -3,6 +3,7 @@
 // change redraws the screen, then focus goes to where a screen reader should start.
 import type { Item, Pack } from './core/types.ts';
 import { pastLessons, practiceSteps, topics, TOPIC_RUN } from './core/practice.ts';
+import { handwriting, HAND_RUN } from './core/hand.ts';
 import { GOOD, makeSrs, type Grade } from './core/srs.ts';
 import { cardKey, dayKey, ymd, type CardRecord, type ReviewEntry, type Settings } from './core/progress.ts';
 import { buildSession, newToday } from './core/queue.ts';
@@ -17,9 +18,10 @@ import { openStore, type Store } from './store.ts';
 import type { Html } from './ui/html.ts';
 import { injectSprite } from './ui/icons.ts';
 import { count, dayLabel } from './ui/format.ts';
-import { canSpeak, initSpeech, speak, unlockSpeech } from './ui/speech.ts';
+import { canSpeak, initSpeech, speak, unlockSpeech, voiceSteps } from './ui/speech.ts';
 import { openFile, saveFile } from './ui/files.ts';
-import { errorView, frame, grammarDetailView, grammarView, loadingView, progressView, settingsView, sourcesView, todayView, type Plan } from './ui/views-tabs.ts';
+import { drawPad, padCanvas, padPoint } from './ui/pad.ts';
+import { errorView, frame, grammarDetailView, grammarView, listenView, loadingView, progressView, settingsView, sourcesView, todayView, type Plan } from './ui/views-tabs.ts';
 import { sessionPanel, sessionView, summaryView } from './ui/views-session.ts';
 import { LANGS, langInfo, pickExample, sayable, writeTask, type Data, type Done, type Route, type Run } from './ui/state.ts';
 
@@ -96,6 +98,7 @@ const packCards = (data: Data): CardRecord[] => [...data.cards.values()].filter(
 function parseHash(hash: string): Route {
   const [tab = '', rest] = hash.replace(/^#/, '').split('/');
   if (tab === 'progress') return { tab };
+  if (tab === 'listen') return { tab };
   if (tab === 'grammar') {
     if (!rest) return { tab };
     try {
@@ -127,6 +130,8 @@ function tabPage(data: Data, now: Date): Html {
       return progressView(data, now);
     case 'grammar':
       return route.id ? grammarDetailView(data, route.id) : grammarView(data);
+    case 'listen':
+      return listenView(data);
     case 'settings':
       return route.page === 'sources' ? sourcesView(data) : settingsView(data, now, route.page === 'backup');
   }
@@ -140,6 +145,7 @@ function show(focus: 'screen' | 'keep' = 'screen'): void {
   if (!d) return;
   const keep = focus === 'keep' ? focusedSelector() : undefined;
   render(d);
+  redrawPad();
   if (focus === 'keep') {
     if (keep) root.querySelector<HTMLElement>(keep)?.focus({ preventScroll: true });
     return;
@@ -186,7 +192,7 @@ function plan(data: Data, now: Date): { steps: ReturnType<typeof buildSession>; 
 
 /* ---------- Session ---------- */
 
-const freshRun = (s: Session): Run => ({ s, revealed: false, typed: '' });
+const freshRun = (s: Session): Run => ({ s, revealed: false, typed: '', traced: false, strokes: [] });
 
 function start(): void {
   if (!d) return;
@@ -210,13 +216,18 @@ function startPractice(id: string): void {
   if (!d) return;
   if (d.settings.speak) unlockSpeech();
   const data = d;
-  const set = [...pastLessons(data.log, (i) => data.byId.has(i), data.settings.dayStartHour, Infinity), ...topics(data.pack.items, (k) => data.cards.has(k))].find((s) => s.id === id);
+  const hasCard = (k: string) => data.cards.has(k);
+  const hand = handwriting(data.pack.items, hasCard);
+  const set = [...pastLessons(data.log, (i) => data.byId.has(i), data.settings.dayStartHour, Infinity), ...topics(data.pack.items, hasCard), ...(hand ? [hand] : [])].find((s) => s.id === id);
   if (!set) return toast('Nothing to practice there yet.');
   const isDay = id.startsWith('day:');
-  const steps = practiceSteps(set.keys, isDay ? Infinity : TOPIC_RUN);
+  const isHand = set === hand;
+  const steps = practiceSteps(set.keys, isDay ? Infinity : isHand ? HAND_RUN : TOPIC_RUN);
   const day = isDay ? dayLabel(set.title, new Date(), data.settings.dayStartHour) : '';
   const title = !isDay ? set.title : day === 'Today' || day === 'Yesterday' ? `${day}’s lesson` : `the lesson of ${day}`;
-  run = freshRun(startSession(steps, Date.now(), coverage(data.pack.items, data.cards).share, title));
+  const session = startSession(steps, Date.now(), coverage(data.pack.items, data.cards).share, title);
+  if (isHand) session.hand = true;
+  run = freshRun(session);
   done = undefined;
   unlocked = [];
   undos = [];
@@ -296,12 +307,67 @@ function next(): void {
 }
 
 function reveal(): void {
+  if (run?.s.hand) return handNext();
   const step = run && currentStep(run.s);
   if (!run || step?.kind !== 'test' || step.mode !== 'read' || run.revealed) return;
   run.revealed = true;
   show();
   autoSpeak('reveal');
 }
+
+/* ---------- Handwriting ---------- */
+
+/** Handwriting: from tracing to writing from memory (a clean pad), then to comparing (the letter laid over). */
+function handNext(): void {
+  const step = run && currentStep(run.s);
+  if (!run?.s.hand || step?.kind !== 'test' || run.revealed) return;
+  if (!run.traced) {
+    run.traced = true;
+    run.strokes = [];
+  } else {
+    if (!run.strokes.length) return toast('Write the letter on the pad first.');
+    run.revealed = true;
+  }
+  show();
+}
+
+function padClear(): void {
+  if (!run || run.revealed) return;
+  run.strokes = [];
+  redrawPad();
+}
+
+function redrawPad(): void {
+  const c = padCanvas(root);
+  if (c && run) drawPad(c, run.strokes);
+}
+
+/** The pointer drawing on the pad right now. */
+let pen: { id: number; c: HTMLCanvasElement } | undefined;
+let penFrame = 0;
+
+function penDown(e: PointerEvent): void {
+  const c = e.target;
+  if (!(c instanceof HTMLCanvasElement) || !c.matches('[data-pad]') || !run || run.revealed) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  e.preventDefault();
+  c.setPointerCapture?.(e.pointerId);
+  pen = { id: e.pointerId, c };
+  run.strokes.push([padPoint(c, e)]);
+  redrawPad();
+}
+
+function penMove(e: PointerEvent): void {
+  if (!pen || e.pointerId !== pen.id || !run) return;
+  const stroke = run.strokes.at(-1);
+  if (!stroke) return;
+  for (const p of e.getCoalescedEvents?.() ?? [e]) stroke.push(padPoint(pen.c, p));
+  if (!penFrame) penFrame = requestAnimationFrame(() => ((penFrame = 0), redrawPad()));
+}
+
+const penUp = (e: PointerEvent) => {
+  if (pen && e.pointerId === pen.id) pen = undefined;
+};
 
 /** What a grade changed, so Back can undo it: the cards as they were (undefined = created), and the saved review. */
 interface GradeUndo {
@@ -418,7 +484,8 @@ function home(to: 'today' | 'progress' = 'today'): void {
 function say(text: string, quiet = false): void {
   if (!d || !text) return;
   if (!canSpeak(d.pack.tts)) {
-    if (!quiet) toast(`No ${d.pack.name} voice on this device yet. Settings says how to add one.`);
+    // Stays up 15 s (it has a button), long enough to read the steps.
+    if (!quiet) toast(`No ${d.pack.name} voice on this device yet. ${voiceSteps(d.pack.name)}`, { label: 'OK', run: () => undefined });
     return;
   }
   speak(sayable(d, text), d.pack.tts);
@@ -450,6 +517,11 @@ function autoSpeak(on: 'step' | 'reveal' | 'check'): void {
   const step = run && currentStep(run.s);
   const item = step && d?.byId.get(step.itemId);
   if (!d?.settings.speak || !step || !item) return;
+  if (run!.s.hand) {
+    // Handwriting: the letter's recorded name as each letter comes up.
+    if (on === 'step' && item.audio) play(item.audio, true);
+    return;
+  }
   const now =
     on === 'check' ||
     (on === 'reveal' && item.kind === 'letter') ||
@@ -574,6 +646,11 @@ function listen(): void {
     check();
   });
   document.addEventListener('keydown', onKey);
+  root.addEventListener('pointerdown', penDown);
+  root.addEventListener('pointermove', penMove);
+  root.addEventListener('pointerup', penUp);
+  root.addEventListener('pointercancel', penUp);
+  addEventListener('resize', redrawPad);
   addEventListener('hashchange', () => {
     run = undefined;
     done = undefined;
@@ -631,6 +708,10 @@ function act(name: string, el: HTMLElement): void {
       return say(el.dataset.say ?? '');
     case 'play':
       return play(el.dataset.src ?? '');
+    case 'hand-next':
+      return handNext();
+    case 'pad-clear':
+      return padClear();
     case 'back':
       return back();
     case 'restart':
@@ -689,7 +770,7 @@ function onKey(e: KeyboardEvent): void {
   if (e.key.toLowerCase() === 'r') {
     e.preventDefault();
     const item = d.byId.get(step.itemId);
-    if (item?.kind === 'letter' && item.audio && (step.kind === 'intro' || run.revealed)) return play(item.audio);
+    if (item?.kind === 'letter' && item.audio && (step.kind === 'intro' || run.revealed || run.s.hand)) return play(item.audio);
     const text = readAloudText();
     if (text) say(text);
     return;

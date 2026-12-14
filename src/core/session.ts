@@ -24,6 +24,8 @@ export interface Session {
   history: Undo[];
   /** A practice run (its title, e.g. "Alphabet"): graded like a lesson, but nothing is saved. */
   practice?: string;
+  /** Handwriting practice: each letter is traced, then written from memory (see core/hand.ts). */
+  hand?: boolean;
 }
 
 /** The session as it was before a step, plus the card whose first grade that step recorded (if any). */

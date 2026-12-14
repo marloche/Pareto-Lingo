@@ -1,4 +1,4 @@
-// The four tabs (Today, Progress, Grammar, Settings), the Sources page and the app frame around them.
+// The five tabs (Today, Progress, Grammar, Listen, Settings), the Sources page and the app frame around them.
 import type { Item } from '../core/types.ts';
 import { cardKey, dayKey, shiftDay } from '../core/progress.ts';
 import { isKnown } from '../core/srs.ts';
@@ -9,14 +9,18 @@ import { icon, mascot } from './icons.ts';
 import { count, dayLabel, daysAgo, hourLabel, longDate, pct } from './format.ts';
 import { backupDue } from '../core/backup.ts';
 import { pastLessons, topics, TOPIC_RUN } from '../core/practice.ts';
+import { handwriting, HAND_RUN } from '../core/hand.ts';
+import { LISTEN, pickLink, SOURCES, type Pick, type PickKind } from '../content/listen.ts';
+import { tipFor } from '../content/tips.ts';
 import { exampleCard, ring, tl } from './parts.ts';
-import { canSpeak } from './speech.ts';
+import { canSpeak, platform, voiceSteps } from './speech.ts';
 import { LANGS, langInfo, type Data, type Route } from './state.ts';
 
 const TABS = [
   { tab: 'today', label: 'Today', icon: 'home' },
   { tab: 'progress', label: 'Progress', icon: 'chart' },
   { tab: 'grammar', label: 'Grammar', icon: 'book' },
+  { tab: 'listen', label: 'Listen', icon: 'music' },
   { tab: 'settings', label: 'Settings', icon: 'sliders' },
 ] as const;
 
@@ -90,6 +94,7 @@ export function todayView(d: Data, plan: Plan, now: Date): Html {
         <p class="sub" style="margin-top:0.5rem">${tomorrow ? `Come back tomorrow: ${tomorrow}.` : 'Nothing is due tomorrow.'}${plan.streak && plan.studiedToday ? html`<br>Today counts for your ${plan.streak}-day streak.` : ''}</p></div>
       ${coverCard}
       <div class="chips">${backupChip(d, now)}</div>
+      ${tipCard(d, now)}
       <div class="spacer"></div>
       ${plan.moreLeft ? html`<button class="btn soft" data-act="more">Learn 5 more</button>` : ''}
     </div>`;
@@ -121,6 +126,60 @@ export function todayView(d: Data, plan: Plan, now: Date): Html {
       ${nextGrammar ? html`<span class="chip lav">Next grammar: ${nextGrammar.title}</span>` : ''}
       ${backupChip(d, now)}
     </div>
+    ${tipCard(d, now)}
+  </div>`;
+}
+
+/** One learning-habit tip a day, with the study it comes from. */
+function tipCard(d: Data, now: Date): Html {
+  const t = tipFor(dayKey(now, d.settings.dayStartHour));
+  const cite = t.url ? html`<a href="${t.url}" target="_blank" rel="noopener noreferrer">${t.cite}</a>` : t.cite;
+  return html`<div class="card tip"><p class="tip-h">${icon('spark')}Tip of the day</p><p class="tip-t">${t.text}</p><p class="src">${cite}</p></div>`;
+}
+
+const KIND: Record<PickKind, string> = { song: 'Song', youtube: 'YouTube', podcast: 'Podcast', cartoon: 'Cartoon', series: 'Series' };
+/** How to find a song's lyrics in the language itself. */
+const LYRICS: Record<string, string> = { ru: 'текст песни', ja: '歌詞', zh: '歌词' };
+/** Text in a script other than Latin gets the pack's language, so it is read (and drawn) right. */
+const inLang = (d: Data, text: string) => (/[^\u0000-\u024F\u2000-\u206F]/.test(text) ? html`<span lang="${d.pack.lang}">${text}</span>` : text);
+
+function pickRow(d: Data, p: Pick): Html {
+  const where = p.kind === 'podcast' ? 'a web search' : 'a YouTube search';
+  return html`<a class="li pick" href="${pickLink(p)}" target="_blank" rel="noopener noreferrer">
+    <span class="ic now">${icon(p.kind === 'song' ? 'music' : 'play')}</span>
+    <span class="pk">
+      <span class="t"><b>${inLang(d, p.title)}</b>${p.en ? html`<span class="en"> · ${p.en}</span>` : ''}</span>
+      <span class="by">${inLang(d, p.by)}${p.year ? ` · ${p.year}` : ''}${p.kind === 'song' ? '' : ` · ${KIND[p.kind]}`}</span>
+      <span class="why">${p.why}</span>
+    </span>
+    <span class="sr-only">(opens ${where} outside the app)</span>
+    ${icon('out', 'out')}
+  </a>`;
+}
+
+/** Listen: songs, and shows, channels and podcasts made for learners, in the language you're learning. */
+export function listenView(d: Data): Html {
+  const list = LISTEN[d.pack.lang];
+  const head = html`<h1 class="large" tabindex="-1">Listen</h1>`;
+  if (!list) return html`<div class="view">${head}<p class="sub">No picks for ${d.pack.name} yet.</p></div>`;
+  const used = [...new Set([...list.songs, ...list.watch].map((p) => p.src))].map((id) => SOURCES[id]);
+  const lyrics = LYRICS[d.pack.lang];
+  return html`<div class="view">
+    ${head}
+    <p class="sub" style="margin-top:-0.375rem">Songs and shows that learner guides recommend: slow, clear or repetitive. Each opens a search on YouTube (podcasts: on the web), outside the app.</p>
+    <div class="card how">
+      <p class="tip-h">${icon('spark')}How to listen</p>
+      <ol>
+        <li>Once just for the tune.</li>
+        <li>Again with the lyrics in ${d.pack.name}, not English${lyrics ? html` (search the title with “<span lang="${d.pack.lang}">${lyrics}</span>”)` : ''}.</li>
+        <li>Sing along: singing phrases helps them stick.</li>
+      </ol>
+    </div>
+    <p class="group-h">Songs</p>
+    <div class="list">${list.songs.map((p) => pickRow(d, p))}</div>
+    <p class="group-h">Watch &amp; listen</p>
+    <div class="list">${list.watch.map((p) => pickRow(d, p))}</div>
+    <p class="foot">Picked from: ${used.map((s, i) => html`${i ? ' · ' : ''}<a href="${s.url}" target="_blank" rel="noopener noreferrer">${s.name}</a>`)}. Titles only: the lyrics are on the sites you open.</p>
   </div>`;
 }
 
@@ -185,9 +244,10 @@ function practiceLists(d: Data, now: Date): Html {
   const h = d.settings.dayStartHour;
   const days = pastLessons(d.log, (id) => d.byId.has(id), h, 7);
   const tops = topics(d.pack.items, (k) => d.cards.has(k));
+  const hand = handwriting(d.pack.items, (k) => d.cards.has(k));
   if (!days.length && !tops.length) return html``;
-  const row = (set: string, label: string, meta: string) =>
-    html`<button class="li" data-act="practice" data-set="${set}"><span class="ic now">${icon('restart')}</span><span>${label}</span><span class="meta">${meta}</span>${icon('chev', 'chev')}</button>`;
+  const row = (set: string, label: string, meta: string, ic: 'restart' | 'pen' = 'restart') =>
+    html`<button class="li" data-act="practice" data-set="${set}"><span class="ic now">${icon(ic)}</span><span>${label}</span><span class="meta">${meta}</span>${icon('chev', 'chev')}</button>`;
   return html`<p class="group-h" style="margin-top:0.5rem">Practice</p>
     <p class="sub" style="margin:-0.25rem 0 0 0.875rem">Repeat for extra practice. It doesn’t change when cards come back.</p>
     ${days.length
@@ -196,7 +256,10 @@ function practiceLists(d: Data, now: Date): Html {
       : ''}
     ${tops.length
       ? html`<p class="group-h">By topic</p>
-        <div class="list">${tops.map((s) => row(s.id, s.title, s.keys.length > TOPIC_RUN ? `${TOPIC_RUN} of ${s.keys.length} cards` : count(s.keys.length, 'card')))}</div>`
+        <div class="list">
+          ${tops.map((s) => row(s.id, s.title, s.keys.length > TOPIC_RUN ? `${TOPIC_RUN} of ${s.keys.length} cards` : count(s.keys.length, 'card')))}
+          ${hand ? row(hand.id, 'Handwriting: letters', hand.keys.length > HAND_RUN ? `${HAND_RUN} of ${hand.keys.length} letters` : count(hand.keys.length, 'letter'), 'pen') : ''}
+        </div>`
       : ''}`;
 }
 
@@ -266,7 +329,9 @@ export function settingsView(d: Data, now: Date, atBackup = false): Html {
       </select></label>
       <div class="li"><span id="ra">Read aloud</span><button class="switch" role="switch" aria-checked="${s.speak}" aria-labelledby="ra" data-act="speak-toggle"></button></div>
     </div>
-    ${!canSpeak(d.pack.tts) ? html`<p class="foot">No ${lang.name} voice on this device yet. iPhone: Settings → Accessibility → Spoken Content → Voices. Windows: Settings → Time &amp; language → Speech → Add voices. Online voices aren’t used, so nothing you study leaves the device.</p>` : ''}
+    ${!canSpeak(d.pack.tts)
+      ? html`<p class="foot voice-help">No ${lang.name} voice on this device yet, so the speaker buttons can’t talk. ${voiceSteps(lang.name)}${platform() === 'windows' ? html` <a href="ms-settings:speech">Open speech settings</a>` : ''} Online voices aren’t used, so nothing you study leaves the device.</p>`
+      : ''}
     <p class="group-h">Backup</p>
     <div class="list">
       <button class="li" id="backup" data-act="export"${raw(atBackup ? ' data-focus' : '')}>${icon('down')}Export progress<span class="meta${backupDue(d.log, s.lastBackup, now.getTime()) === undefined ? '' : ' due'}">${s.lastBackup === undefined ? 'no backup yet' : `last: ${daysAgo(s.lastBackup, now.getTime())}`}</span></button>
