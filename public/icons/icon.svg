@@ -1,13 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <rect width="100" height="100" rx="24" fill="#FCDCE5"/>
-  <svg x="6" y="8.93" width="88" height="82.13" viewBox="0 0 120 112">
-    <path d="M60 24 V10" stroke="#69BB8A" stroke-width="3.5" stroke-linecap="round"/>
-    <path d="M60 12 C52 2 40 3 37 10 C45 16 55 16 60 12Z" fill="#8FD4AB"/>
-    <path d="M60 12 C68 2 80 3 83 10 C75 16 65 16 60 12Z" fill="#8FD4AB"/>
-    <path d="M60 22 C93 22 113 47 113 74 C113 98 91 108 60 108 C29 108 7 98 7 74 C7 47 27 22 60 22Z" fill="#FFF5F7" stroke="#EBC2CE" stroke-width="2.5"/>
-    <ellipse cx="33" cy="79" rx="9.5" ry="6" fill="#F8B2C5"/><ellipse cx="87" cy="79" rx="9.5" ry="6" fill="#F8B2C5"/>
-    <ellipse cx="44" cy="66" rx="5.5" ry="7" fill="#3B3350"/><ellipse cx="76" cy="66" rx="5.5" ry="7" fill="#3B3350"/>
-    <circle cx="46" cy="62.5" r="2" fill="#fff"/><circle cx="78" cy="62.5" r="2" fill="#fff"/>
-    <path d="M53 79 Q60 86 67 79" stroke="#3B3350" stroke-width="3" fill="none" stroke-linecap="round"/>
-  </svg>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#BCD8FF"/>
+      <stop offset=".55" stop-color="#E4DCFF"/>
+      <stop offset="1" stop-color="#FFD8EA"/>
+    </linearGradient>
+    <radialGradient id="sun" cx=".84" cy=".12" r=".5">
+      <stop offset="0" stop-color="#FFF8DC" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#FFF8DC" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="tile"><rect width="100" height="100" rx="24"/></clipPath>
+    <path id="spark" d="M12 2.5l2.3 7.2 7.2 2.3-7.2 2.3L12 21.5l-2.3-7.2L2.5 12l7.2-2.3z"/>
+    <path id="cloud" d="M28 86C12 86 2 76 2 63C2 50 13 40 27 41C29 25 43 14 60 15C68 5 82 1 96 2C110 1 124 8 130 20C140 12 156 12 166 22C174 30 176 38 174 44C188 46 198 56 198 67C198 78 188 86 175 86Z"/>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="100" height="100" fill="url(#sky)"/>
+    <rect width="100" height="100" fill="url(#sun)"/>
+    <use href="#cloud" fill="#FFFFFF" opacity=".6" transform="translate(-6 16) scale(.17)"/>
+    <svg x="20" y="15" width="60" height="56" viewBox="0 0 120 112">
+      <path d="M60 24 V10" stroke="#69BB8A" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M60 12 C52 2 40 3 37 10 C45 16 55 16 60 12Z" fill="#8FD4AB"/>
+      <path d="M60 12 C68 2 80 3 83 10 C75 16 65 16 60 12Z" fill="#8FD4AB"/>
+      <path d="M60 22 C93 22 113 47 113 74 C113 98 91 108 60 108 C29 108 7 98 7 74 C7 47 27 22 60 22Z" fill="#FFF5F7" stroke="#EBC2CE" stroke-width="2.5"/>
+      <ellipse cx="33" cy="79" rx="9.5" ry="6" fill="#F8B2C5"/><ellipse cx="87" cy="79" rx="9.5" ry="6" fill="#F8B2C5"/>
+      <ellipse cx="44" cy="66" rx="5.5" ry="7" fill="#3B3350"/><ellipse cx="76" cy="66" rx="5.5" ry="7" fill="#3B3350"/>
+      <circle cx="46" cy="62.5" r="2" fill="#fff"/><circle cx="78" cy="62.5" r="2" fill="#fff"/>
+      <path d="M53 79 Q60 86 67 79" stroke="#3B3350" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </svg>
+    <use href="#cloud" fill="#FFFFFF" transform="translate(2 64) scale(.48)"/>
+    <use href="#spark" fill="#FFD27A" transform="translate(11 26) scale(.46)"/>
+    <use href="#spark" fill="#FFFFFF" transform="translate(80 40) scale(.32)"/>
+    <use href="#spark" fill="#FFE7A3" transform="translate(70 9) scale(.24)"/>
+  </g>
 </svg>

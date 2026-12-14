@@ -30,7 +30,7 @@ export function frame(d: Data, route: Route, page: Html, opts: { inSession: bool
   const current = (t: string) => (!opts.inSession && route.tab === t ? 'page' : 'false');
   return html`<div class="app ${opts.inSession ? 'in-session' : 'tabs-on'}">
     <nav class="side" aria-label="Sections">
-      <div class="brand">${mascot('happy', 40)}Pareto-Lingo</div>
+      <div class="brand">${mascot('happy', 40)}<span>Pareto-Lingo</span></div>
       ${TABS.map((t) => html`<a class="nav" href="#${t.tab}" aria-current="${current(t.tab)}">${icon(t.icon)}${t.label}</a>`)}
       <div class="cov">${ring(cov.share, 44, false)}<div><b>≈ ${pct(cov.share)}</b><span>everyday ${d.pack.name}</span></div></div>
     </nav>
@@ -72,16 +72,20 @@ function backupChip(d: Data, now: Date): Html {
   return html`<a class="chip pink backup" href="#settings/backup">${icon('down')}Back up your progress · ${when}</a>`;
 }
 
+/** The mascot sitting on a little cloud. */
+const perched = (mood: 'happy' | 'sleepy', w: number, cls = '') => html`<span class="perch ${cls}">${mascot(mood, w)}</span>`;
+
 export function todayView(d: Data, plan: Plan, now: Date): Html {
   const lang = langInfo(d.pack.lang);
   const cov = coverage(d.pack.items, d.cards);
   const next = nextMilestone(d, cov.known);
-  const nextGrammar = d.pack.items.find((i) => i.kind === 'grammar' && !d.cards.has(cardKey(i.id, 'read')));
-  const head = html`<div><p class="date">${longDate(now)}</p><h1 class="large" tabindex="-1">Today</h1></div>`;
+  const head = html`<div class="head"><p class="date">${longDate(now)}</p><h1 class="large" tabindex="-1">Today</h1></div>`;
   const coverCard = html`<div class="card cover">${ring(cov.share)}<div>
       <div class="big">≈ ${pct(cov.share)}</div>
-      <p class="sub">of everyday ${d.pack.name} you’d recognize<br>${count(cov.known, 'word')}${next ? html` · next: ${pct(next.share, 0)} at ${next.words.toLocaleString('en-US')}` : ''}</p>
+      <p class="sub">of everyday ${d.pack.name} you’d recognize</p>
+      <p class="sub soft">${count(cov.known, 'word')}${next ? html` · next: ${pct(next.share, 0)} at ${next.words.toLocaleString('en-US')}` : ''}</p>
     </div></div>`;
+  const backup = backupChip(d, now);
 
   if (!plan.reviews && !plan.fresh) {
     const tomorrow = [plan.dueTomorrow ? count(plan.dueTomorrow, 'review') : '', plan.newTomorrow ? `${plan.newTomorrow} new` : '']
@@ -89,11 +93,11 @@ export function todayView(d: Data, plan: Plan, now: Date): Html {
       .join(' and ');
     return html`<div class="view">${head}
       <div class="spacer"></div>
-      ${mascot('sleepy', 170, 'mid')}
-      <div class="center"><h2 style="font-size:1.6rem;font-weight:900">All done for today</h2>
+      ${perched('sleepy', 150, 'mid')}
+      <div class="center"><h2 class="done-h">All done for today</h2>
         <p class="sub" style="margin-top:0.5rem">${tomorrow ? `Come back tomorrow: ${tomorrow}.` : 'Nothing is due tomorrow.'}${plan.streak && plan.studiedToday ? html`<br>Today counts for your ${plan.streak}-day streak.` : ''}</p></div>
       ${coverCard}
-      <div class="chips">${backupChip(d, now)}</div>
+      ${backup.__html ? html`<div class="chips">${backup}</div>` : ''}
       ${tipCard(d, now)}
       <div class="spacer"></div>
       ${plan.moreLeft ? html`<button class="btn soft" data-act="more">Learn 5 more</button>` : ''}
@@ -110,22 +114,14 @@ export function todayView(d: Data, plan: Plan, now: Date): Html {
       ? html`${tl(d, lang.hello)} Let’s start with the alphabet: ${count(plan.fresh, 'letter')} today.`
       : html`${tl(d, lang.hello)} Let’s start with the most common words: ${plan.fresh} today.`
     : html`${tl(d, lang.hello)} ${todo} today.`;
+  const streak = plan.streak ? html`<span class="chip lemon caps streak">${icon('spark')}${plan.streak}-day streak</span>` : '';
   return html`<div class="view">${head}
-    <div class="card hello">${mascot('happy', 78)}<p class="bubble">${bubble}</p></div>
+    <div class="card hero">
+      <div class="hello">${perched('happy', 84)}<p class="bubble">${bubble}</p></div>
+      <button class="btn primary go" data-act="start">${icon('play')}Start session<span class="btn-meta">~${plan.minutes} min</span></button>
+    </div>
     ${coverCard}
-    <div class="card plan">
-      <div class="stats3">
-        <div><b>${plan.reviews}</b><span>${plan.reviews === 1 ? 'review' : 'reviews'}</span></div>
-        <div><b>${plan.fresh}</b><span>new</span></div>
-        <div><b>~${plan.minutes}</b><span>${plan.minutes === 1 ? 'minute' : 'minutes'}</span></div>
-      </div>
-      <button class="btn primary" data-act="start">${icon('play')}Start session</button>
-    </div>
-    <div class="chips">
-      ${plan.streak ? html`<span class="chip lemon caps">${icon('spark')}${plan.streak}-day streak</span>` : ''}
-      ${nextGrammar ? html`<span class="chip lav">Next grammar: ${nextGrammar.title}</span>` : ''}
-      ${backupChip(d, now)}
-    </div>
+    ${streak || backup.__html ? html`<div class="chips">${streak}${backup}</div>` : ''}
     ${tipCard(d, now)}
   </div>`;
 }
@@ -166,7 +162,7 @@ export function listenView(d: Data): Html {
   const lyrics = LYRICS[d.pack.lang];
   return html`<div class="view">
     ${head}
-    <p class="sub" style="margin-top:-0.375rem">Songs and shows that learner guides recommend: slow, clear or repetitive. Each opens a search on YouTube (podcasts: on the web), outside the app.</p>
+    <p class="sub" style="margin-top:-0.375rem">Picked by learner guides: slow, clear or repetitive. Each opens a search outside the app.</p>
     <div class="card how">
       <p class="tip-h">${icon('spark')}How to listen</p>
       <ol>
@@ -196,11 +192,11 @@ function curve(d: Data, known: number, share: number): Html {
   return html`<svg class="chart" viewBox="0 0 320 172" role="img" aria-label="Coverage curve: ${packCurve(d.pack.items, [100, 1000, words].filter((m) => m <= words)).map((p) => `${p.words.toLocaleString('en-US')} words cover ${pct(p.share, 0)}`).join(', ')}. You know ${known} words.">
     ${[0.25, 0.5, 0.75].map((s) => html`<line class="gridline" x1="${x0}" x2="${x1}" y1="${Y(s)}" y2="${Y(s)}"/><text x="28" y="${Y(s) + 3.5}" text-anchor="end">${pct(s, 0)}</text>`)}
     <line class="gridline" x1="${x0}" x2="${x1}" y1="${y0}" y2="${y0}"/>
-    <polygon points="${line} ${x1},${y0}" fill="var(--pink)" opacity=".7"/>
-    <polyline points="${line}" fill="none" stroke="var(--primary)" stroke-width="3" stroke-linejoin="round"/>
+    <polygon class="area" points="${line} ${x1},${y0}" fill="url(#g-area)"/>
+    <polyline class="line" points="${line}" fill="none" stroke="url(#g-line)" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" pathLength="1"/>
     ${ticks.map((t) => html`<text x="${X(t)}" y="165" text-anchor="middle">${t >= 1000 ? `${t / 1000}k` : t}</text>`)}
     <text x="316" y="165" text-anchor="end">${words >= 1000 ? `${Math.round(words / 1000)}k` : words} words</text>
-    ${known > 0 ? html`<circle cx="${X(known)}" cy="${Y(share)}" r="6" fill="var(--mint-ink)" stroke="var(--card)" stroke-width="2.5"/>
+    ${known > 0 ? html`<circle class="halo" cx="${X(known)}" cy="${Y(share)}" r="11"/><circle class="me" cx="${X(known)}" cy="${Y(share)}" r="6" stroke-width="2.5"/>
       <text class="you" x="${Math.min(X(known) + 7, 236)}" y="${Math.min(Y(share) + 21, 140)}">you · ${known.toLocaleString('en-US')} words</text>` : ''}
   </svg>`;
 }
@@ -216,24 +212,24 @@ export function progressView(d: Data, now: Date): Html {
   const days = Array.from({ length: 28 }, (_, i) => byDay.get(shiftDay(today, i - 27)) ?? 0);
   return html`<div class="view">
     <h1 class="large" tabindex="-1">Progress</h1>
-    <div class="card" style="padding:0.875rem 0.875rem 0.5rem">
-      <div style="display:flex;align-items:baseline;gap:0.5rem"><b style="font-size:1.875rem;font-weight:900">≈ ${pct(cov.share)}</b><span class="sub">of everyday ${d.pack.name}</span></div>
+    <div class="card curvecard">
+      <div class="cc-head"><b class="big">≈ ${pct(cov.share)}</b><span class="sub">of everyday ${d.pack.name}</span></div>
       ${curve(d, cov.known, cov.share)}
+      <div class="mini">
+        ${d.kindTotal.letter ? html`<div><b>${known('letter')}/${d.kindTotal.letter}</b><span>letters</span></div>` : ''}
+        <div><b>${cov.known.toLocaleString('en-US')}</b><span>words</span></div>
+        <div><b>${known('grammar')}/${d.kindTotal.grammar ?? 0}</b><span>grammar</span></div>
+        <div><b>${typing}</b><span>typing</span></div>
+      </div>
     </div>
     <div class="card mile">
       ${miles.map((m) => html`<div class="${cov.known >= m.words ? 'done' : ''}"><span class="dot">${cov.known >= m.words ? icon('check') : ''}</span>${m.words.toLocaleString('en-US')} words<b>${pct(m.share, 0)}</b></div>`)}
     </div>
-    <div class="card mini">
-      ${d.kindTotal.letter ? html`<div><b>${known('letter')}/${d.kindTotal.letter}</b><span>letters</span></div>` : ''}
-      <div><b>${cov.known.toLocaleString('en-US')}</b><span>words</span></div>
-      <div><b>${known('grammar')}/${d.kindTotal.grammar ?? 0}</b><span>grammar</span></div>
-      <div><b>${typing}</b><span>typing</span></div>
-    </div>
     ${practiceLists(d, now)}
-    <div class="card" style="padding:0.75rem 0.875rem">
-      <p class="sub" style="margin:0 0 0.5rem">Last 4 weeks</p>
+    <div class="card heatcard">
+      <p class="sub">Last 4 weeks</p>
       <div class="heat" role="img" aria-label="Studied on ${days.filter((n) => n > 0).length} of the last 28 days">
-        ${days.map((n) => html`<i class="${n >= 20 ? 'l2' : n > 0 ? 'l1' : ''}"></i>`)}
+        ${days.map((n, i) => html`<i class="${n >= 20 ? 'l2' : n > 0 ? 'l1' : ''}" style="--i:${i}"></i>`)}
       </div>
     </div>
   </div>`;

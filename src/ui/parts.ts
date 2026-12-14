@@ -41,8 +41,8 @@ export function exampleCard(d: Data, ex: Example, credit = false): Html {
 export function ring(share: number, size = 96, label = true): Html {
   const c = 2 * Math.PI * 38;
   return html`<svg class="ring" width="${size}" height="${size}" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
-    <circle cx="48" cy="48" r="38" fill="none" stroke="var(--track)" stroke-width="12"/>
-    ${share > 0 ? html`<circle cx="48" cy="48" r="38" fill="none" stroke="var(--primary)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(share * c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 48 48)"/>` : ''}
-    ${label ? html`<text x="48" y="54" text-anchor="middle" font-size="18" font-weight="900" fill="var(--ink)">${Math.round(share * 100)}%</text>` : ''}
+    <circle cx="48" cy="48" r="38" fill="none" stroke="var(--track)" stroke-width="11"/>
+    ${share > 0 ? html`<circle class="arc" cx="48" cy="48" r="38" fill="none" stroke="url(#g-ring)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${(share * c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 48 48)"/>` : ''}
+    ${label ? html`<text x="48" y="54" text-anchor="middle" font-size="18" font-weight="700" fill="var(--ink)">${Math.round(share * 100)}%</text>` : ''}
   </svg>`;
 }

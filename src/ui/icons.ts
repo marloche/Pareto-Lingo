@@ -1,8 +1,13 @@
 // SVG sprite: the mochi mascot (happy, cheer, sleepy) and the interface icons, drawn as in the signed-off
-// mockups. Colours come from CSS variables, so both themes work. Injected once at startup.
+// mockups, plus the sky's cloud and the gradients for the ring and the chart. Colours come from CSS
+// variables, so both themes work. Injected once at startup.
 import { html, raw, type Html } from './html.ts';
 
 const SPRITE = `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<linearGradient id="g-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--g1)"/><stop offset=".5" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></linearGradient>
+<linearGradient id="g-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--g1)"/><stop offset=".5" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></linearGradient>
+<linearGradient id="g-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--g2);stop-opacity:.5"/><stop offset="1" style="stop-color:var(--g3);stop-opacity:0"/></linearGradient>
+<symbol id="cloud" viewBox="0 0 200 90"><path d="M28 86C12 86 2 76 2 63C2 50 13 40 27 41C29 25 43 14 60 15C68 5 82 1 96 2C110 1 124 8 130 20C140 12 156 12 166 22C174 30 176 38 174 44C188 46 198 56 198 67C198 78 188 86 175 86Z" fill="currentColor"/></symbol>
 <symbol id="mascot-happy" viewBox="0 0 120 112">
   <path d="M60 24 V10" stroke="var(--stem)" stroke-width="3.5" stroke-linecap="round"/>
   <path d="M60 12 C52 2 40 3 37 10 C45 16 55 16 60 12Z" fill="var(--leaf)"/>

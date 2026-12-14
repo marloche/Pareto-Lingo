@@ -31,10 +31,12 @@ const reading = (d: Data, item: Item) => (item.reading ? html`<div class="readin
 function progressBar(run: Run): Html {
   const { at, steps } = run.s;
   const w = steps.length ? (100 * at) / steps.length : 0;
+  /** Where the bar stood one card ago: a new card grows it from there. */
+  const w0 = steps.length ? (100 * Math.max(0, at - 1)) / steps.length : 0;
   return html`<div class="sessionbar">
     <button class="x back" data-act="back" aria-label="Back one card"${raw(canGoBack(run.s) ? '' : ' disabled')}>${icon('back')}</button>
     <button class="x" data-act="end" aria-label="End session">${icon('x')}</button>
-    <div class="bar" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${at}"><i style="width:${w.toFixed(1)}%"></i></div>
+    <div class="bar" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${at}"><i style="width:${w.toFixed(1)}%;--w0:${w0.toFixed(1)}%"></i></div>
     <span aria-hidden="true">${at}/${steps.length}</span>
     <button class="x restart" data-act="restart" aria-label="Restart lesson"${raw(canGoBack(run.s) ? '' : ' disabled')}>${icon('restart')}</button>
   </div>`;
@@ -179,7 +181,7 @@ function readTest(d: Data, run: Run, item: Item, now: Date): Html {
   const foot = (question: string, show: string) =>
     back
       ? grades(d, card, now, !!run.s.practice)
-      : html`${mascot('happy', 120, 'mid')}<p class="hint">${question}</p><button class="btn soft" data-act="reveal">${show}</button>`;
+      : html`${mascot('happy', 120, 'mid')}<p class="hint">${question}</p><button class="btn primary" data-act="reveal">${show}</button>`;
 
   if (item.kind === 'letter') {
     return html`<div class="chips"><span class="chip lemon caps">Alphabet</span>${kind}</div>

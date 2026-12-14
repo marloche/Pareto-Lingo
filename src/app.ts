@@ -17,6 +17,8 @@ import { matcherFor } from './lang/index.ts';
 import { openStore, type Store } from './store.ts';
 import type { Html } from './ui/html.ts';
 import { injectSprite } from './ui/icons.ts';
+import { injectSky } from './ui/sky.ts';
+import { confetti, hearts, sparkle } from './ui/fx.ts';
 import { count, dayLabel } from './ui/format.ts';
 import { canSpeak, initSpeech, speak, unlockSpeech, voiceSteps } from './ui/speech.ts';
 import { openFile, saveFile } from './ui/files.ts';
@@ -41,6 +43,7 @@ let unlocked: string[] = [];
 export async function boot(el: HTMLElement): Promise<void> {
   root = el;
   injectSprite();
+  injectSky();
   initSpeech();
   makeToast();
   listen();
@@ -113,7 +116,17 @@ function parseHash(hash: string): Route {
 
 const paint = (view: Html) => {
   root.innerHTML = view.__html;
+  // Endless animations (the mascot bobbing, the button shine) start over on every redraw; starting them
+  // this far into their loop keeps them moving smoothly instead.
+  root.style.setProperty('--t', `${(performance.now() / 1000).toFixed(2)}s`);
 };
+
+/** The screen showing, so a new one (not the same one redrawn) gets its entrance animation. */
+let shownKey = '';
+const screenKey = () => (run ? `run:${run.s.startedAt}:${run.s.at}` : done ? 'done' : JSON.stringify(route));
+
+/** Where a button is on screen, to start sparkles there after the screen changes. */
+const spot = (selector: string) => root.querySelector(selector)?.getBoundingClientRect();
 
 function render(data: Data): void {
   const now = new Date();
@@ -146,6 +159,9 @@ function show(focus: 'screen' | 'keep' = 'screen'): void {
   const keep = focus === 'keep' ? focusedSelector() : undefined;
   render(d);
   redrawPad();
+  const key = screenKey();
+  if (focus === 'screen' && key !== shownKey) root.querySelector('.app')?.classList.add('enter');
+  shownKey = key;
   if (focus === 'keep') {
     if (keep) root.querySelector<HTMLElement>(keep)?.focus({ preventScroll: true });
     return;
@@ -302,6 +318,7 @@ function restart(): void {
 
 function next(): void {
   if (!run || currentStep(run.s)?.kind !== 'intro') return;
+  sparkle(spot('[data-act="next"]'));
   introSeen(run.s);
   advance();
 }
@@ -388,6 +405,8 @@ function grade(g: Grade): void {
   if (step.mode === 'read' ? !run.revealed : !run.verdict) return; // grade only once the answer shows
   const item = d.byId.get(step.itemId);
   if (!item) return;
+  // Sparkles for "Got it" and "Easy" (a typed answer already had its sparkles when it was checked).
+  if (g >= 3 && !(step.mode === 'write' && run.verdict === 'right')) sparkle(spot(`[data-act="grade"][data-g="${g}"]`) ?? spot('[data-act="override"]'), g === 4);
   const res = gradeCard(d.srs, d.cards, item, step.mode, g, new Date(), d.settings.dayStartHour);
   if (run.s.practice) {
     // Practice: the session still sends a missed card round again, but the grade isn't kept.
@@ -427,6 +446,7 @@ function check(giveUp = false): void {
   run.dictForm = run.verdict === 'close' && m.key(typed) === m.key(dictionary);
   run.tonesOff = run.verdict === 'close' && !run.dictForm && !!m.loose && accepted.some((a) => m.loose!(a) === m.loose!(typed));
   show();
+  if (run.verdict === 'right') sparkle(spot('.feedback'), true);
   autoSpeak('check');
 }
 
@@ -463,6 +483,7 @@ function finish(): void {
     ...(s.practice ? { practice: s.practice } : {}),
   };
   show();
+  confetti(s.practice ? 90 : 160);
 }
 
 /** Leaves the session or summary for a tab: Today, or Progress (where practice lives). */
@@ -665,6 +686,14 @@ function listen(): void {
 
 function onClick(e: MouseEvent): void {
   const t = e.target as Element;
+  // Tapping the mascot: it hops, and hearts float up. Just for fun.
+  const pet = t.closest('svg.mascot');
+  if (pet && root.contains(pet)) {
+    hearts(pet.getBoundingClientRect());
+    pet.classList.remove('boing');
+    void pet.getBoundingClientRect(); // restarts the hop
+    pet.classList.add('boing');
+  }
   const link = t.closest<HTMLAnchorElement>('a[href^="#"]');
   if (link && root.contains(link)) {
     // A link to the address already showing fires no hashchange: leave the session here instead.

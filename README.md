@@ -32,6 +32,7 @@ A small language-practice app for phone and computer, built on the Pareto princi
 | Handwriting | Progress → Practice → Handwriting: letters (10 studied letters at a time, print forms). Trace the faint letter, capital and small; then write it from memory with its sound and some words (the letter left out) as clues; then Check lays the letter over your writing and you grade yourself. Practice only: nothing is saved. Finger, pen or mouse. |
 | Listen | About 10 songs per language, plus channels, podcasts and cartoons made for learners, each from a learner guide (named on the page) with a one-line reason. Each opens a YouTube search (podcasts: a web search) outside the app. Titles only, no lyrics. |
 | Tip of the day | Today shows one learning-habit tip a day (testing yourself, spacing, sleep, subtitles, habits…), each from a study, linked. |
+| Look | "Dreamy sky": a pastel morning sky (a lavender twilight in dark mode, with a moon and fireflies) with drifting clouds, stars and bubbles behind frosted-glass cards. Screens float in; "Got it", "Easy" and a right typed answer burst into sparkles; a finished session rains confetti; tap the mochi for hearts. With the system's "reduce motion" setting on, nothing moves. |
 | Keys (computer) | Space next / show answer · 1–4 grade · Enter check · Backspace back one card · R read aloud (on a letter: its name) · Esc end session |
 | Backup | Settings → Export progress saves one JSON file; Import progress replaces this device's progress with it. Export shows when you last backed up. Once an answer that's in no backup is 7 days old, Today shows a "Back up your progress" chip that opens Export; idle days never trigger it. |
 
@@ -119,11 +120,13 @@ src/ui/pad.ts              the handwriting pad (canvas strokes)
 src/ui/state.ts            what the screens read (pack, progress, the running session)
 src/ui/parts.ts            shared pieces: sentences, read-aloud button, coverage ring
 src/ui/html.ts             html`` template that escapes every value
-src/ui/icons.ts            SVG sprite: the mochi mascot and the icons
+src/ui/icons.ts            SVG sprite: the mochi mascot, the icons, the cloud and gradients
+src/ui/sky.ts              the sky behind every screen (drawn once, parallax)
+src/ui/fx.ts               sparkles, hearts and confetti (one canvas)
 src/ui/speech.ts           read aloud with on-device voices only
 src/ui/files.ts            save / open the backup file
 src/ui/format.ts           intervals, percentages, dates, word tags
-src/style.css              the look (tokens for light and dark)
+src/style.css              the look: "Dreamy sky" (tokens for light and dark, motion, reduce-motion)
 sw.js                      service worker template (offline cache; byte ranges for audio)
 public/manifest.webmanifest, public/icons/   install name and icons
 ```
