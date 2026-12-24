@@ -17,7 +17,7 @@ Inside this repo, the vault's folder and naming rules don't apply, but its safet
 - Portuguese media: `npm run packs:fetch:pt:audio` (word recordings; needs `ffmpeg`, slow on purpose), then `packs:build:pt` again; `npm run packs:fetch:pt:stories` (needs `ffmpeg`)
 - Russian pack: `npm run packs:fetch` (once, needs `bzip2`), then `npm run packs:build` and `npm run packs:build:forms`; read `reports/ru-pack.md` after every build
 - Lint / format: none yet; `npm run check` type-checks the app and the scripts, and runs as part of `npm run build`
-- Release / deploy: GitHub Pages (always needs my OK)
+- Release / deploy: GitHub Pages
 
 ## Conventions
 - Pack scripts in `scripts/` run directly on Node 24 (type stripping): use `import type`, `.ts` import paths, and erasable syntax only (no enums, namespaces or parameter properties). `tsconfig.scripts.json` type-checks them.
