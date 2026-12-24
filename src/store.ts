@@ -18,6 +18,8 @@ export interface Store {
   saveSettings(s: Settings): Promise<void>;
   /** Saves a review and the cards it changed, together; returns the review's id in the log. */
   saveGrade(g: Graded): Promise<number>;
+  /** Saves cards without a review (your note on a word). */
+  saveCards(cards: CardRecord[]): Promise<void>;
   /** Takes a saved review back: puts cards back as they were, deletes cards it created, drops the log entry. */
   undoGrade(restore: CardRecord[], remove: string[], logId: number | undefined): Promise<void>;
   /** Replaces all progress with a backup's. */
@@ -47,6 +49,10 @@ export async function openStore(name = 'pareto-lingo'): Promise<Store> {
       const tx = db.transaction(['cards', 'log'], 'readwrite');
       const [id] = await Promise.all([tx.objectStore('log').add(g.entry), ...g.save.map((c) => tx.objectStore('cards').put(c)), tx.done]);
       return id as number;
+    },
+    async saveCards(list) {
+      const tx = db.transaction('cards', 'readwrite');
+      await Promise.all([...list.map((c) => tx.store.put(c)), tx.done]);
     },
     async undoGrade(restore, remove, logId) {
       const tx = db.transaction(['cards', 'log'], 'readwrite');

@@ -42,6 +42,16 @@ describe('backup', () => {
     expect(srs.review(card.srs, GOOD, card.srs.dueAt).reps).toBe(2);
   });
 
+  it('keeps listening cards, your notes and “already known” marks', async () => {
+    const srs = await makeSrs(0.9, false);
+    const read = { ...gradeCard(srs, new Map(), word(1), 'read', GOOD, t0, 4).save[0], known: true as const, note: 'like “casa”' };
+    const listen = { ...read, key: 't:w:1|listen', mode: 'listen' as const, known: undefined, note: undefined };
+    const back = readBackup(JSON.stringify(makeBackup(DEFAULT_SETTINGS, [read, listen], [], t0)));
+    expect(back.cards[0]).toMatchObject({ known: true, note: 'like “casa”' });
+    expect(back.cards[1].mode).toBe('listen');
+    expect(back.cards[1]).not.toHaveProperty('note');
+  });
+
   it('says why a file can’t be read', () => {
     expect(() => readBackup('not json')).toThrow(/isn’t JSON/);
     expect(() => readBackup('{"app":"habit-quest"}')).toThrow(/isn’t a Pareto-Lingo backup/);

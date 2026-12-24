@@ -2,7 +2,7 @@
 // back; ordering and the end-of-session numbers live here so they can be unit-tested.
 import { insertLater, type Step } from './queue.ts';
 import { AGAIN, type Grade } from './srs.ts';
-import { cardKey, type ReviewEntry } from './progress.ts';
+import { cardKey, type Mode, type ReviewEntry } from './progress.ts';
 import type { Graded } from './study.ts';
 
 export interface Session {
@@ -20,8 +20,12 @@ export interface Session {
   first: Map<string, Grade>;
   /** New items whose intro has been seen. */
   introduced: number;
+  /** New items skipped with "I already know this". */
+  known: number;
   /** One entry per step taken, newest last, so Back can take steps back. */
   history: Undo[];
+  /** The kind of card left out for the rest of this session ("Can't listen now"). */
+  dropped?: Mode;
   /** A practice run (its title, e.g. "Alphabet"): graded like a lesson, but nothing is saved. */
   practice?: string;
   /** Handwriting practice: each letter is traced, then written from memory (see core/hand.ts). */
@@ -33,18 +37,22 @@ export interface Undo {
   steps: Step[];
   at: number;
   introduced: number;
+  known: number;
+  newIds: Set<string>;
+  /** The step saved a grade, which has to be taken back too. */
+  graded: boolean;
   firstKey?: string;
 }
 
-const remember = (s: Session, firstKey?: string) =>
-  s.history.push({ steps: [...s.steps], at: s.at, introduced: s.introduced, ...(firstKey ? { firstKey } : {}) });
+const remember = (s: Session, graded: boolean, firstKey?: string) =>
+  s.history.push({ steps: [...s.steps], at: s.at, introduced: s.introduced, known: s.known, newIds: new Set(s.newIds), graded, ...(firstKey ? { firstKey } : {}) });
 
 export function startSession(steps: Step[], startedAt: number, coverageBefore: number, practice?: string): Session {
   const newIds = new Set(steps.filter((s) => s.kind === 'intro').map((s) => s.itemId));
   const reviewKeys = new Set(
     steps.flatMap((s) => (s.kind === 'test' && !newIds.has(s.itemId) ? [cardKey(s.itemId, s.mode)] : [])),
   );
-  return { steps, at: 0, startedAt, coverageBefore, reviewKeys, newIds, first: new Map(), introduced: 0, history: [], ...(practice ? { practice } : {}) };
+  return { steps, at: 0, startedAt, coverageBefore, reviewKeys, newIds, first: new Map(), introduced: 0, known: 0, history: [], ...(practice ? { practice } : {}) };
 }
 
 export const currentStep = (s: Session): Step | undefined => s.steps[s.at];
@@ -53,16 +61,40 @@ export const isOver = (s: Session) => s.at >= s.steps.length;
 /** The current step is an intro and it has been seen. */
 export function introSeen(s: Session): void {
   if (currentStep(s)?.kind !== 'intro') throw new Error('The current step is not an intro.');
-  remember(s);
+  remember(s, false);
   s.introduced++;
   s.at++;
+}
+
+/**
+ * "I already know this" on the current intro: the item's test is dropped too, and `instead` (the next new
+ * item, if there is one) is added at the end so the session still teaches as many new ones.
+ */
+export function introKnown(s: Session, instead?: string): void {
+  const step = currentStep(s);
+  if (step?.kind !== 'intro') throw new Error('The current step is not an intro.');
+  remember(s, true);
+  s.known++;
+  s.newIds.delete(step.itemId);
+  s.steps = s.steps.filter((x, i) => i <= s.at || x.itemId !== step.itemId);
+  if (instead) {
+    s.newIds.add(instead);
+    s.steps.push({ kind: 'intro', itemId: instead }, { kind: 'test', itemId: instead, mode: 'read' });
+  }
+  s.at++;
+}
+
+/** Leaves out one kind of card for the rest of this session ("Can't listen now"); the cards stay due. */
+export function dropMode(s: Session, mode: Mode, from = s.at): void {
+  s.dropped = mode;
+  s.steps = s.steps.filter((x, i) => i < from || x.kind !== 'test' || x.mode !== mode);
 }
 
 /** Records the grade of the current test and moves on; a card to see again comes back a few steps later. */
 export function testGraded(s: Session, g: Graded): void {
   const step = currentStep(s);
   if (step?.kind !== 'test') throw new Error('The current step is not a test.');
-  remember(s, s.first.has(g.entry.key) ? undefined : g.entry.key);
+  remember(s, !s.practice, s.first.has(g.entry.key) ? undefined : g.entry.key);
   if (!s.first.has(g.entry.key)) s.first.set(g.entry.key, g.entry.grade);
   if (g.again) insertLater(s.steps, s.at, { kind: 'test', itemId: step.itemId, mode: step.mode });
   s.at++;
@@ -72,16 +104,20 @@ export const canGoBack = (s: Session) => s.history.length > 0;
 
 /**
  * Takes the last step back: the step it returns is current again, a card it sent round again is
- * taken out, and its first grade is forgotten. Undoing the saved grade itself is the caller's job.
+ * taken out, and its first grade is forgotten. Undoing the saved grade itself (when `graded` is set on
+ * what this returns) is the caller's job.
  */
-export function stepBack(s: Session): Step | undefined {
+export function stepBack(s: Session): Undo | undefined {
   const u = s.history.pop();
   if (!u) return undefined;
   s.steps = u.steps;
   s.at = u.at;
   s.introduced = u.introduced;
+  s.known = u.known;
+  s.newIds = u.newIds;
   if (u.firstKey) s.first.delete(u.firstKey);
-  return currentStep(s);
+  if (s.dropped) dropMode(s, s.dropped, s.at + 1);
+  return u;
 }
 
 export interface Progress {
@@ -94,9 +130,14 @@ export interface Progress {
 }
 
 export function sessionProgress(s: Session): Progress {
+  const planned = new Set(s.steps.flatMap((x) => (x.kind === 'test' ? [cardKey(x.itemId, x.mode)] : [])));
   let reviewsDone = 0;
-  for (const k of s.first.keys()) if (s.reviewKeys.has(k)) reviewsDone++;
-  return { reviewsDone, reviews: s.reviewKeys.size, newDone: s.introduced, fresh: s.newIds.size };
+  let reviews = 0;
+  for (const k of s.reviewKeys) {
+    if (s.first.has(k)) reviewsDone++;
+    if (s.first.has(k) || planned.has(k)) reviews++;
+  }
+  return { reviewsDone, reviews, newDone: s.introduced, fresh: s.newIds.size };
 }
 
 export interface Summary {
@@ -109,6 +150,8 @@ export interface Summary {
    * test), so it comes back as new next time and doesn't count here.
    */
   fresh: number;
+  /** New items skipped with "I already know this". */
+  known: number;
   /** Whole minutes from start to now, at least 1. */
   minutes: number;
 }
@@ -124,7 +167,7 @@ export function summarize(s: Session, now: number): Summary {
     reviews++;
     if (grade !== AGAIN) ok++;
   }
-  return { reviews, remembered: reviews ? ok / reviews : null, fresh: testedNew(s).length, minutes: Math.max(1, Math.round((now - s.startedAt) / 60_000)) };
+  return { reviews, remembered: reviews ? ok / reviews : null, fresh: testedNew(s).length, known: s.known, minutes: Math.max(1, Math.round((now - s.startedAt) / 60_000)) };
 }
 
 /** Reviews and new items in a planned session (each new item is an intro plus a test). */

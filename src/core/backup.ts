@@ -1,7 +1,7 @@
 // Backup file: all progress as one JSON file. Home-screen apps on iPhone keep their storage apart from
 // Safari, so export / import is how progress moves between devices and survives a reinstall.
 import { reviveCard } from './srs.ts';
-import { DEFAULT_SETTINGS, ymd, type CardRecord, type ReviewEntry, type Settings } from './progress.ts';
+import { DEFAULT_SETTINGS, MODES, ymd, type CardRecord, type Mode, type ReviewEntry, type Settings } from './progress.ts';
 
 export interface Backup {
   app: 'pareto-lingo';
@@ -50,11 +50,19 @@ export function readBackup(text: string): Backup {
   if (!Array.isArray(raw.cards) || !Array.isArray(raw.log)) throw new Error('This backup is damaged (cards or history missing).');
 
   const cards: CardRecord[] = raw.cards.map((c: unknown, i: number) => {
-    if (!isObj(c) || typeof c.key !== 'string' || typeof c.itemId !== 'string' || (c.mode !== 'read' && c.mode !== 'write') || !isObj(c.srs)) {
+    if (!isObj(c) || typeof c.key !== 'string' || typeof c.itemId !== 'string' || !MODES.includes(c.mode as Mode) || !isObj(c.srs)) {
       throw new Error(`This backup is damaged (card ${i + 1}).`);
     }
     try {
-      return { key: c.key, itemId: c.itemId, mode: c.mode, added: String(c.added ?? ''), srs: reviveCard(c.srs as never) };
+      return {
+        key: c.key,
+        itemId: c.itemId,
+        mode: c.mode as Mode,
+        added: String(c.added ?? ''),
+        srs: reviveCard(c.srs as never),
+        ...(c.known === true ? { known: true as const } : {}),
+        ...(typeof c.note === 'string' && c.note ? { note: c.note } : {}),
+      };
     } catch {
       throw new Error(`This backup is damaged (card ${i + 1} has no valid date).`);
     }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GOOD, makeSrs, type Srs } from './srs.ts';
-import { gradeCard } from './study.ts';
+import { gradeCard, skipKnown } from './study.ts';
 import { DEFAULT_SETTINGS, type CardRecord } from './progress.ts';
 import { GAP, buildSession, insertLater, type Step } from './queue.ts';
 import type { Item } from './types.ts';
@@ -62,6 +62,43 @@ describe('session', () => {
     const cards = new Map<string, CardRecord>();
     learn(srs, cards, word(99), new Date(2026, 10, 1, 10));
     expect(buildSession(items, cards, t0, { ...settings, newPerDay: 0 }, srs)).toEqual([]);
+  });
+
+  it('teaches the words you asked for first', async () => {
+    const srs = await makeSrs(0.9, false);
+    const cards = new Map<string, CardRecord>();
+    learn(srs, cards, items[4], t0);
+    const next = ['t:w:5', 't:w:6', 'gone', 't:w:3'];
+    expect(intros(buildSession(items, cards, t0, { ...settings, next }, srs))).toEqual(['t:w:6', 't:w:3', 't:w:1']);
+  });
+
+  it('words you already knew don’t use up the daily limit', async () => {
+    const srs = await makeSrs(0.9, false);
+    const cards = new Map<string, CardRecord>();
+    for (const c of skipKnown(srs, cards, items[0], t0, 4).save) cards.set(c.key, c);
+    expect(intros(buildSession(items, cards, t0, settings, srs))).toHaveLength(4);
+  });
+
+  it('leaves out cards that can’t be studied here', async () => {
+    const srs = await makeSrs(0.9, false);
+    const cards = new Map<string, CardRecord>();
+    learn(srs, cards, items[0], new Date(2026, 10, 1, 10));
+    const read = cards.get('t:w:1|read')!;
+    cards.set('t:w:1|listen', { ...read, key: 't:w:1|listen', mode: 'listen' });
+    const plan = (allow?: (i: Item, mode: string) => boolean) => buildSession(items, cards, t0, { ...settings, newPerDay: 0 }, srs, { allow }).length;
+    expect(plan()).toBe(2);
+    expect(plan((_, mode) => mode !== 'listen')).toBe(1);
+  });
+
+  it('keeps a short session short: reviews first, then new items while they fit', async () => {
+    const srs = await makeSrs(0.9, false);
+    const cards = new Map<string, CardRecord>();
+    learn(srs, cards, items[0], new Date(2026, 10, 1, 10));
+    const steps = buildSession(items, cards, t0, settings, srs, { limit: 6 });
+    expect(steps[0]).toEqual({ kind: 'test', itemId: 't:w:1', mode: 'read' });
+    expect(intros(steps)).toEqual(['t:w:2', 't:w:3']);
+    expect(steps).toHaveLength(5);
+    expect(buildSession(items, cards, t0, settings, srs, { limit: 1 })).toHaveLength(1);
   });
 
   it('inserts a step a few places on, or at the end', () => {

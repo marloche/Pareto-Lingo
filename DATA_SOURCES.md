@@ -1,8 +1,34 @@
 # Data sources and licenses
 
-Every piece of language data in this repo, where it comes from, and its license. The Russian pack (`public/packs/ru/pack.json`) is a derived work of CC BY-SA 4.0 sources, so **the pack as a whole is CC BY-SA 4.0**. Each pack also lists its sources inside the file (`sources`), and the app shows them on its About screen.
+Every piece of language data in this repo, where it comes from, and its license. The Portuguese and Russian packs (`public/packs/pt/`, `public/packs/ru/`) are derived works of CC BY-SA 4.0 sources, so **each pack as a whole is CC BY-SA 4.0**. Each pack also lists its sources inside the file (`sources`), and the app shows them under Settings → Sources & licenses.
 
-Raw downloads live in `data/raw/` (git-ignored). `npm run packs:fetch` pins each source to a fixed version, so rebuilding gives the same pack and the same item IDs.
+Raw downloads live in `data/raw/` (git-ignored). The fetch scripts pin each source to a fixed version, so rebuilding gives the same pack and the same item IDs.
+
+## Portuguese (Brazilian)
+
+| Source | What we use | License | Version pinned |
+|---|---|---|---|
+| [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave, built from [OpenSubtitles](https://www.opensubtitles.org) 2018 | `content/2018/pt_br/pt_br_full.txt`: how often each spelling appears in Brazilian film and TV subtitles (426 million words) | Content CC BY-SA 4.0 (code MIT) | commit `525f9b5` |
+| [Wiktionary](https://en.wiktionary.org) (English edition), extracted by [Kaikki.org](https://kaikki.org/dictionary/Portuguese/) with wiktextract | dictionary words, every form, gender, pronunciation, English meanings | CC BY-SA 4.0 (also GFDL) | extract of 2026-12-23, sha256 `0db87ddd…4014480` |
+| [Tatoeba](https://tatoeba.org) | `por` and `eng` sentences and the links between them: example sentences and translations | CC BY 2.0 FR | export of 2026-12-23, recorded in `data/raw/pt/fetched.json` |
+| [UD Portuguese-GSD](https://github.com/UniversalDependencies/UD_Portuguese-GSD) | counts only: which word a shared spelling usually is (*foi*: ser or ir?) | CC BY-SA 4.0 | commit `58dccb5` |
+| [UD Portuguese-Porttinari](https://github.com/UniversalDependencies/UD_Portuguese-Porttinari) | counts only, as above | CC BY 4.0 | commit `36e089f` |
+| [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Lingua_Libre_pronunciation-por), most recorded with Lingua Libre | 240 of the 300 most common words, spoken by Brazilians: 180 by Juliano P. Junho, 56 by JnpoJuwan, 4 by others | per file: CC BY-SA 4.0 or CC0 | every file, speaker and license in `public/audio/pt/credits.txt` and `scripts/lib/pt-word-audio.json` |
+| [Storybooks Brasil](https://global-asp.github.io/storybooks-brasil/) (Global Storybooks), stories from [African Storybook](https://africanstorybook.org) | 29 stories: Portuguese text, English text, pictures, narration by Alfredo Ferreira | per story: CC BY 3.0 or CC BY 4.0 | text commit `cb52c0b`, pictures commit `0df4097`; authors, illustrators and translators in `public/stories/pt/` and at the end of each story |
+| Pareto-Lingo hand tables (`scripts/lib/pt-extras.ts`, `pt-glosses.ts`, `pt-phrases.ts`, `pt-grammar.ts`, `pt-sounds.ts`) | see below | CC BY-SA 4.0 | this repo |
+
+Kaikki.org asks to be cited as: Tatu Ylonen, "Wiktextract: Wiktionary as Machine-Readable Structured Data", Proceedings of LREC 2022, pp. 1317–1325.
+
+### How the sources are changed
+- **Frequency per dictionary word.** Each spelling's count goes to the Wiktionary word(s) that have it as a form. A spelling shared by several words is split by three kinds of evidence: how the two tagged corpora label it, how Tatoeba's translations render it, and how common each word's own forms are. 95.3% of the subtitle words are matched; most of the rest are names.
+- **Meanings.** The dictionary's meanings are shortened and put in the order that real translations use them. 1,278 common words have a hand-written meaning instead (below).
+- **Example sentences.** For each word, the build picks the Tatoeba sentence with the fewest words the learner hasn't met yet, whose translation uses a meaning shown on the card. Sentences that only fit European Portuguese are ranked down. The examples for *o*, *um* and *no* must show them before a noun. Each example keeps its Tatoeba IDs, as in the Russian pack.
+- **Forms** (`forms.json`): every spelling of every pack word and 1,079 verb tables, straight from Wiktionary, for search, the reader and the drills.
+- **Recordings** are trimmed, evened out in loudness and converted to small mono .m4a files. Commons limits large downloads, so only the 300 most common words were asked for; the device's voice reads the rest. Files without a clear author are left out.
+- **Stories** keep their text and pictures; the narration is evened out in loudness and converted to small mono .m4a files. The 11 stories licensed for non-commercial use only (CC BY-NC) are left out.
+
+### Hand tables
+Written for this project and released under CC BY-SA 4.0. They hold standard Brazilian Portuguese only, no invented vocabulary; each group says in a comment why it is there. **AI-written, to be reviewed by the owner:** the 1,278 short meanings, the 183 phrase meanings, the 40 grammar notes and the 24 sound hints. The words, phrases and example sentences themselves come from the sources above.
 
 ## Russian
 
@@ -18,6 +44,8 @@ Raw downloads live in `data/raw/` (git-ignored). `npm run packs:fetch` pins each
 - **Frequency per dictionary word.** FrequencyWords counts spellings (я, меня and мне are separate rows). Each spelling's count is credited to the OpenRussian word(s) that have it as a form; when a spelling belongs to several words, it is split by how often each word's unambiguous forms appear. Coverage is the sum of the credited shares.
 - **Example sentences.** For each word, the build picks the Tatoeba sentence with the fewest words the learner hasn't met yet, and adds stress marks (and ё) to every word whose stress is unambiguous. Each example keeps its Tatoeba IDs in `src` (`tatoeba:<Russian id>/<English id>`), so it can be traced and credited: `https://tatoeba.org/sentences/show/<id>`.
 - **Glosses.** English meanings are cut to at most four short senses.
+
+`public/packs/ru/forms.json` (built by `scripts/build-ru-forms.ts`) lists every form of every pack word, from the same OpenRussian files, for search, the reader and the drills.
 
 ### Hand table
 Written for this project and released under CC BY-SA 4.0. It holds only standard textbook facts about very common words, each added to fix a gap or error the build report showed. Nothing here is invented vocabulary.
@@ -46,10 +74,19 @@ What the build does to them, and why:
 - **Sentences** are the shortest Tatoeba sentences where the word stands on its own (not inside a longer dictionary word), with an English translation, and without digits, Latin letters or quotation marks. Chinese sentences with traditional characters are left out, since the pack is simplified Chinese.
 
 ## Listen page and daily tips
-Hand-picked in `src/content/listen.ts` and `src/content/tips.ts`, checked on 2026-12-07. Song titles, artist and channel names are facts and are listed as such; **no lyrics** are included. Each pick's one-line reason is a short paraphrase of the guide it comes from; the guides are linked on the Listen page.
+Hand-picked in `src/content/listen.ts` and `src/content/tips.ts`, checked on 2026-12-07 (Portuguese: 2026-12-23). Song titles, artist and channel names are facts and are listed as such; **no lyrics** are included. Each pick's one-line reason is a short paraphrase of the guide it comes from; the guides are linked on the Listen page.
 
 | Guide | Used for |
 |---|---|
+| [FluentU: Learn Portuguese with songs](https://www.fluentu.com/blog/portuguese/learn-portuguese-songs/) | Portuguese songs |
+| [Culture Trip: Portuguese pop songs](https://theculturetrip.com/south-america/brazil/articles/portuguese-pop-songs-that-will-help-you-learn-portuguese) | Portuguese songs (the page refused automated reading; checked through its search result) |
+| [Speechling: 10 Brazilian songs](https://speechling.com/blog/top-10-brazilian-songs-to-help-you-to-learn-portuguese-through-music) (2020) | Portuguese songs |
+| [Lyric Fluent: Portuguese songs for beginners](https://lyricfluent.com/blog/beginner_song_recommendations/learn_portuguese_through_songs_for_beginners) | Portuguese songs |
+| [Refold: Portuguese resources](https://refold.la/resources/portuguese) | Portuguese channels and podcasts |
+| [FluentU: Portuguese YouTube channels](https://www.fluentu.com/blog/portuguese/learn-portuguese-videos/) | Portuguese channels |
+| [FluentU: Learn Portuguese with cartoons](https://www.fluentu.com/blog/portuguese/learn-portuguese-cartoons/) | Portuguese cartoons |
+| [Lingopie: best kids' shows to learn Portuguese](https://lingopie.com/blog/best-kids-shows-to-learn-portuguese/) | Portuguese kids' shows |
+| [FluentU: Portuguese TV shows](https://www.fluentu.com/blog/portuguese/learn-portuguese-tv-shows/) | Portuguese TV |
 | [Russia Beyond: 12 best songs for learning Russian](https://www.rbth.com/education/332628-songs-learning-russian) (2020) | Russian songs |
 | [FluentU: Learn Russian with music](https://www.fluentu.com/blog/russian/learn-russian-with-music/) | Russian songs |
 | [StoryLearning: Russian YouTube channels](https://storylearning.com/learn/russian/russian-tips/russian-youtube-channels) | Real Russian Club, In Russian From Afar, Russian with Max |

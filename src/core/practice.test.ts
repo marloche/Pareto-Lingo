@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pastLessons, practiceSteps, topics, TOPIC_SIZE } from './practice.ts';
-import type { ReviewEntry } from './progress.ts';
+import { pastLessons, practiceSteps, topics, TOPIC_SIZE, trickySet } from './practice.ts';
+import type { CardRecord, ReviewEntry } from './progress.ts';
 import type { Item } from './types.ts';
 import { word } from './test-fixtures.ts';
 
@@ -38,6 +38,26 @@ describe('topics', () => {
     const sets = topics(items, (k) => have.has(k));
     expect(sets.map((s) => s.title)).toEqual(['Alphabet', `Words 1–${TOPIC_SIZE}`, `Words ${TOPIC_SIZE + 1}–${TOPIC_SIZE + 5}`]);
     expect(sets[1].keys).toEqual(['t:w:2|read', 't:w:2|write']);
+  });
+
+  it('keeps set phrases out of the word blocks, and uses the pack’s name for its letters', () => {
+    const phrase: Item = { ...word(500), id: 't:p:de-novo', pos: 'phrase' };
+    const have = new Set(['t:l:a|read', 't:w:1|listen', 't:p:de-novo|read']);
+    const sets = topics([...items, phrase], (k) => have.has(k), 'Sounds');
+    expect(sets.map((s) => [s.title, s.keys])).toEqual([
+      ['Sounds', ['t:l:a|read']],
+      [`Words 1–${TOPIC_SIZE}`, ['t:w:1|listen']],
+      ['Phrases', ['t:p:de-novo|read']],
+    ]);
+  });
+});
+
+describe('tricky cards', () => {
+  const card = (id: string, lapses: number) => ({ key: `${id}|read`, itemId: id, mode: 'read', added: '', srs: { lapses } }) as CardRecord;
+  it('are the most forgotten ones of this pack, worst first', () => {
+    const set = trickySet([card('t:w:1', 4), card('t:w:2', 1), card('t:w:3', 9), card('x:w:4', 9)], (id) => id.startsWith('t:'));
+    expect(set?.keys).toEqual(['t:w:3|read', 't:w:1|read']);
+    expect(trickySet([card('t:w:2', 1)], () => true)).toBeUndefined();
   });
 });
 

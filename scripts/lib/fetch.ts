@@ -40,8 +40,8 @@ function firstTarEntry(tar: Buffer): Buffer {
   return tar.subarray(512, 512 + size);
 }
 
-/** Downloads each file into `dir` (skipping ones already there unless `force`) and unpacks it. */
-export async function fetchAll(dir: string, files: RawFile[], force: boolean): Promise<void> {
+/** Downloads each file into `dir` (skipping ones already there unless `force`) and unpacks it, except those named in `keepPacked`. */
+export async function fetchAll(dir: string, files: RawFile[], force: boolean, keepPacked: string[] = []): Promise<void> {
   let bzip2: string | undefined;
   for (const f of files) {
     const dest = join(dir, f.name);
@@ -53,7 +53,7 @@ export async function fetchAll(dir: string, files: RawFile[], force: boolean): P
       console.log(`${(statSync(dest).size / 1e6).toFixed(1)} MB`);
     }
     const out = dest.replace(/\.(bz2|gz|tgz)$/, '');
-    if (out === dest || (existsSync(out) && !force)) continue;
+    if (out === dest || keepPacked.includes(f.name) || (existsSync(out) && !force)) continue;
     process.stdout.write(`unzip ${f.name} … `);
     if (dest.endsWith('.bz2')) {
       bzip2 ??= findBzip2();

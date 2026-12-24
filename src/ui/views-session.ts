@@ -9,21 +9,15 @@ import { canGoBack, currentStep, sessionProgress } from '../core/session.ts';
 import { html, raw, type Html } from './html.ts';
 import { icon, mascot } from './icons.ts';
 import { count, interval, pct, wordTags } from './format.ts';
-import { exampleCard, sentence, speakButton } from './parts.ts';
+import { accentKeys, exampleCard, examples, FOCUS, focusIf, meaningOf, ownNote, sentence, speakButton, trickyChip, withArticle } from './parts.ts';
 import { canSpeak } from './speech.ts';
 import { blankLetter, letterForms } from '../core/hand.ts';
-import { langInfo, pickExample, writeTask, type Data, type Done, type Run } from './state.ts';
+import { langInfo, lettersName, pickExample, writeTask, wordOf, type Data, type Done, type Run } from './state.ts';
 
 export const GRADE_LABEL: Record<Grade, string> = { 1: 'Forgot', 2: 'Hard', 3: 'Got it', 4: 'Easy' };
 const GRADE_COLOR: Record<Grade, string> = { 1: 'coral', 2: 'lemon', 3: 'mint', 4: 'sky' };
 const GRADES: Grade[] = [1, 2, 3, 4];
 
-/** Marks the element that gets focus when a screen opens, so a screen reader starts there. */
-const FOCUS = raw(' data-focus tabindex="-1"');
-const focusIf = (on: boolean) => (on ? FOCUS : '');
-
-const wordOf = (item: Item) => item.stressed ?? item.text;
-const meaningOf = (item: Item) => item.gloss.slice(0, 3).join(' · ');
 /** Kana under a kanji word, pinyin under a Chinese word. */
 const readingLang = (d: Data) => (d.pack.lang === 'zh' ? 'zh-Latn-pinyin' : d.pack.lang);
 const reading = (d: Data, item: Item) => (item.reading ? html`<div class="reading" lang="${readingLang(d)}">${item.reading}</div>` : '');
@@ -43,12 +37,13 @@ function progressBar(run: Run): Html {
 }
 
 /** The big word, with read aloud; `meaning` adds the meaning and grammar tags; `extra` goes inside the card. */
-function wordCard(d: Data, item: Item, chips: Html, o: { meaning: boolean; focus: 'word' | 'meaning'; extra?: Html }): Html {
+function wordCard(d: Data, item: Item, chips: Html, o: { meaning: boolean; focus: 'word' | 'meaning'; ipa?: boolean; extra?: Html }): Html {
   const tags = o.meaning ? wordTags(item.pos, item.info) : [];
   return html`<div class="card">
     <div class="chips">${chips}</div>
-    <div class="wordrow"><div class="word" lang="${d.pack.lang}"${focusIf(o.focus === 'word')}>${wordOf(item)}</div>${speakButton(d, wordOf(item))}</div>
+    <div class="wordrow"><div class="word" lang="${d.pack.lang}"${focusIf(o.focus === 'word')}>${withArticle(item)}</div>${speakButton(d, wordOf(item))}</div>
     ${reading(d, item)}
+    ${o.ipa && item.ipa ? html`<div class="ipa" aria-hidden="true">/${item.ipa}/</div>` : ''}
     ${o.meaning ? html`<div class="meaning"${focusIf(o.focus === 'meaning')}>${meaningOf(item)}</div>` : ''}
     ${tags.length ? html`<div class="tags">${tags.map((t) => html`<span>${t}</span>`)}</div>` : ''}
     ${o.extra ?? ''}
@@ -56,7 +51,7 @@ function wordCard(d: Data, item: Item, chips: Html, o: { meaning: boolean; focus
 }
 
 const exampleWord = (d: Data, ex: Example) =>
-  html`<div class="card exword"><span class="w">${sentence(d, ex)}</span>${speakButton(d, ex.text, true)}<span class="en">${ex.en}</span></div>`;
+  html`<div class="card exword"><span class="w">${sentence(d, ex)}</span>${speakButton(d, ex.text, 'sm')}<span class="en">${ex.en}</span></div>`;
 
 /** A letter's buttons: its recorded name, and its sound read by the device voice. */
 function letterPills(d: Data, item: Item): Html {
@@ -66,12 +61,14 @@ function letterPills(d: Data, item: Item): Html {
   const sound = item.sound
     ? html`<button class="pill${canSpeak(d.pack.tts) ? '' : ' off'}" data-act="speak" data-say="${item.sound}" aria-label="Say its sound: ${item.sound}">${icon('speaker')}Sound <span lang="${d.pack.lang}">${item.sound}</span></button>`
     : '';
-  return html`<div class="pills">${name}${sound}</div>`;
+  return name || sound ? html`<div class="pills">${name}${sound}</div>` : html``;
 }
 
 /** A letter's big card: the letter, its sound hint, and buttons for its recorded name and its sound. */
 function letterCard(d: Data, item: Item, o: { note: boolean; focusGlyph: boolean }): Html {
-  return html`<div class="card letter"><div class="glyph" lang="${d.pack.lang}"${o.focusGlyph ? FOCUS : ''}>${item.text}</div>
+  // One letter fills the card; a spelling like "que, qui, gue, gui" has to be smaller to fit a line.
+  const size = Math.max(2.25, Math.min(7.5, 26 / [...item.text].length));
+  return html`<div class="card letter"><div class="glyph" style="font-size:${size.toFixed(2)}rem" lang="${d.pack.lang}"${o.focusGlyph ? FOCUS : ''}>${item.text}</div>
     ${o.note ? html`<p class="note"${o.focusGlyph ? '' : FOCUS}>${item.note}</p>${letterPills(d, item)}` : ''}</div>`;
 }
 
@@ -115,15 +112,12 @@ function handTest(d: Data, run: Run, item: Item, now: Date): Html {
 /** Up to three words using the letter (start, middle, end), the letter marked in each. */
 const letterWords = (d: Data, item: Item) => html`<div class="exs">${item.examples.map((ex) => exampleWord(d, ex))}</div>`;
 
-/** Example cards, with the source credit on the last one. */
-const examples = (d: Data, list: Example[]) => list.map((e, i) => exampleCard(d, e, i === list.length - 1));
-
-const gotIt = html`<button class="btn primary" data-act="next">Got it</button>`;
+const gotIt = html`<div class="duo"><button class="link" data-act="known">I know this</button><button class="btn primary" data-act="next">Got it</button></div>`;
 
 function intro(d: Data, run: Run, item: Item): Html {
   const lang = d.pack.lang;
   if (item.kind === 'letter') {
-    return html`<div class="chips"><span class="chip lemon caps">Alphabet · ${d.kindIndex.get(item.id)} of ${d.kindTotal.letter}</span></div>
+    return html`<div class="chips"><span class="chip lemon caps">${lettersName(d)} · ${d.kindIndex.get(item.id)} of ${d.kindTotal.letter}</span></div>
       ${letterCard(d, item, { note: true, focusGlyph: true })}
       ${letterWords(d, item)}
       <div class="spacer"></div>
@@ -142,8 +136,8 @@ function intro(d: Data, run: Run, item: Item): Html {
   const test = s.steps.findIndex((x, i) => i > s.at && x.kind === 'test' && x.itemId === item.id);
   const gap = test - s.at - 1;
   const when = test < 0 ? '' : gap <= 0 ? 'comes next' : gap === 1 ? 'comes after the next card' : `comes in ${gap} cards`;
-  const chips = html`<span class="chip pink caps">New word</span>${item.rank ? html`<span class="chip caps">#${item.rank} most common</span>` : ''}`;
-  return html`${wordCard(d, item, chips, { meaning: true, focus: 'word' })}
+  const chips = html`<span class="chip pink caps">New ${item.pos === 'phrase' ? 'phrase' : 'word'}</span>${d.settings.next?.includes(item.id) ? html`<span class="chip lav caps">You asked for it</span>` : ''}${item.rank ? html`<span class="chip caps">#${item.rank} most common</span>` : ''}`;
+  return html`${wordCard(d, item, chips, { meaning: true, focus: 'word', ipa: true })}
     ${examples(d, item.examples.slice(0, 2))}
     <div class="spacer"></div>
     ${when ? html`<p class="hint">A quick check on this one ${when}.</p>` : ''}
@@ -184,7 +178,7 @@ function readTest(d: Data, run: Run, item: Item, now: Date): Html {
       : html`${mascot('happy', 120, 'mid')}<p class="hint">${question}</p><button class="btn primary" data-act="reveal">${show}</button>`;
 
   if (item.kind === 'letter') {
-    return html`<div class="chips"><span class="chip lemon caps">Alphabet</span>${kind}</div>
+    return html`<div class="chips"><span class="chip lemon caps">${lettersName(d)}</span>${kind}${back ? trickyChip(card) : ''}</div>
       ${letterCard(d, item, { note: back, focusGlyph: !back })}
       ${back ? letterWords(d, item) : ''}
       <div class="spacer"></div>
@@ -196,17 +190,37 @@ function readTest(d: Data, run: Run, item: Item, now: Date): Html {
     const body = back
       ? html`<h2 class="gtitle"${FOCUS}>${item.title}</h2><p class="note">${item.note}</p>${ex ? exampleCard(d, ex) : ''}`
       : html`<div class="card"><p class="ru"${FOCUS}>${ex ? sentence(d, ex) : ''}</p></div>`;
-    return html`<div class="chips"><span class="chip lav caps">Grammar</span>${kind}</div>
+    return html`<div class="chips"><span class="chip lav caps">Grammar</span>${kind}${back ? trickyChip(card) : ''}</div>
       ${body}
       <div class="spacer"></div>
       ${foot('Which pattern is this? Think, then check.', 'Show pattern')}`;
   }
 
-  const inCard = !back && ex ? html`<p class="ru" style="margin-top:1.125rem">${sentence(d, ex)}</p>` : undefined;
-  return html`${wordCard(d, item, kind, { meaning: back, focus: back ? 'meaning' : 'word', ...(inCard ? { extra: inCard } : {}) })}
+  const inCard = back ? ownNote(card) : ex ? html`<p class="ru" style="margin-top:1.125rem">${sentence(d, ex)}</p>` : undefined;
+  return html`${wordCard(d, item, html`${kind}${back ? trickyChip(card) : ''}`, { meaning: back, focus: back ? 'meaning' : 'word', ...(inCard ? { extra: inCard } : {}) })}
     ${back && ex ? exampleCard(d, ex) : ''}
     <div class="spacer"></div>
     ${foot('What does it mean? Think, then check.', 'Show meaning')}`;
+}
+
+/** A listening card: you hear the word, recall what it means, then see it. */
+function listenTest(d: Data, run: Run, item: Item, now: Date): Html {
+  const card = d.cards.get(cardKey(item.id, 'listen'));
+  const back = run.revealed;
+  const chips = html`${run.s.practice ? html`<span class="chip lav caps">Practice</span>` : ''}<span class="chip sky caps">By ear</span>`;
+  if (!back) {
+    return html`<div class="chips">${chips}</div>
+      <div class="card listen-card"><div class="listen-big">${speakButton(d, wordOf(item), 'xl')}<button class="pill plain" data-act="speak" data-slow="1" data-say="${item.text}">Slow</button></div>
+        <h2 class="hint"${FOCUS}>What does this word mean?</h2></div>
+      <div class="spacer"></div>
+      ${mascot('happy', 120, 'mid')}
+      <div class="duo"><button class="link" data-act="no-listen">Can’t listen now</button><button class="btn primary" data-act="reveal">Show word</button></div>`;
+  }
+  const ex = pickExample(item, card);
+  return html`${wordCard(d, item, html`${chips}${trickyChip(card)}`, { meaning: true, focus: 'meaning', extra: html`${ownNote(d.cards.get(cardKey(item.id, 'read')))}` })}
+    ${ex ? exampleCard(d, ex) : ''}
+    <div class="spacer"></div>
+    ${grades(d, card, now, !!run.s.practice)}`;
 }
 
 function feedback(d: Data, run: Run, item: Item, answer: string): Html {
@@ -215,7 +229,7 @@ function feedback(d: Data, run: Run, item: Item, answer: string): Html {
   const typed = run.typed.trim();
   const head =
     v === 'right' ? html`<b>Right!</b>`
-    : v === 'close' ? html`<b>Close!</b> ${run.dictForm ? 'That’s the dictionary form; this sentence needs another form.' : run.tonesOff ? 'Check the tones.' : 'One letter off.'}`
+    : v === 'close' ? html`<b>Close!</b> ${run.dictForm ? 'That’s the dictionary form; this sentence needs another form.' : run.marksOff ? `Check the ${d.matcher.marks}.` : 'One letter off.'}`
     : typed ? html`<b>Not quite.</b>`
     : html`<b>The answer:</b>`;
   const mine = typed && v !== 'right' ? html`<span class="sr-only">You typed</span><s lang="${lang}">${typed}</s>` : '';
@@ -223,6 +237,7 @@ function feedback(d: Data, run: Run, item: Item, answer: string): Html {
     ${head}
     <div class="row"><span lang="${lang}">${answer}</span>${item.reading && answer === item.text ? html`<span class="reading" lang="${readingLang(d)}">${item.reading}</span>` : ''}${mine}</div>
     Counted as ${GRADE_LABEL[VERDICT_GRADE[v]]}.
+    ${ownNote(d.cards.get(cardKey(item.id, 'read')))}
   </div>`;
 }
 
@@ -238,7 +253,7 @@ function writeTest(d: Data, run: Run, item: Item): Html {
       <input id="answer" lang="${d.pack.lang}" value="${run.typed}" aria-label="The missing ${lang.name} word" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"${raw(v ? ' readonly' : ' data-focus')}>
       <span class="kb" aria-hidden="true">${d.pack.lang.toUpperCase()} keyboard</span>
     </form>
-    ${v ? feedback(d, run, item, answer) : ''}
+    ${v ? feedback(d, run, item, answer) : accentKeys(d)}
     <div class="spacer"></div>
     ${v
       ? html`<div class="duo">${v !== 'right' ? html`<button class="link" data-act="override">I was right</button>` : ''}<button class="btn primary" data-act="continue">Continue</button></div>`
@@ -253,6 +268,7 @@ export function sessionView(d: Data, run: Run, now: Date): Html {
     step.kind === 'intro' ? intro(d, run, item)
     : run.s.hand ? handTest(d, run, item, now)
     : step.mode === 'write' ? writeTest(d, run, item)
+    : step.mode === 'listen' ? listenTest(d, run, item, now)
     : readTest(d, run, item, now);
   return html`<div class="view session">${progressBar(run)}${body}</div>`;
 }
@@ -271,7 +287,8 @@ export function sessionPanel(run: Run, now: Date): Html {
     <div class="keys">
       <div><kbd>Space</kbd>next · show answer</div>
       <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd>grade</div>
-      <div><kbd>R</kbd>read aloud</div>
+      <div><kbd>R</kbd>read aloud · <kbd>S</kbd>slowly</div>
+      <div><kbd>K</kbd>I know this (new ones)</div>
       <div><kbd>Enter</kbd>check typed answer</div>
       <div><kbd>⌫</kbd>back one card</div>
       <div><kbd>Esc</kbd>end session</div>
@@ -297,15 +314,25 @@ function practiceSummary(d: Data, done: Done): Html {
     <p class="sub center">Practice doesn’t change when cards come back.</p>
     <div class="spacer"></div>
     <button class="btn soft" data-act="restart">Practice again</button>
-    <button class="btn soft" data-act="home" data-to="progress" style="margin-top:0.625rem">More practice</button>
+    <button class="btn soft" data-act="home" data-to="practice" style="margin-top:0.625rem">More practice</button>
     <button class="btn primary" data-act="home" style="margin-top:0.625rem">Back to Today</button>
+  </div>`;
+}
+
+function unlockedCard(d: Data, done: Done, mode: 'listen' | 'write', name: string, what: (one: boolean) => string): Html {
+  const list = done.unlocked.filter((c) => c.mode === mode).flatMap((c) => d.byId.get(c.itemId) ?? []);
+  if (!list.length) return html``;
+  return html`<div class="card unlocked">
+    <p><b>${name} unlocked</b> for ${count(list.length, 'word')}: ${what(list.length === 1)}</p>
+    <p class="ru" lang="${d.pack.lang}">${list.slice(0, 8).map(wordOf).join(' · ')}${list.length > 8 ? ' …' : ''}</p>
   </div>`;
 }
 
 export function summaryView(d: Data, done: Done): Html {
   if (done.practice) return practiceSummary(d, done);
   const s = done.summary;
-  const did = [s.reviews ? count(s.reviews, 'review') : '', s.fresh ? `${s.fresh} new` : ''].filter(Boolean).join(' and ');
+  const parts = [s.reviews ? count(s.reviews, 'review') : '', s.fresh ? `${s.fresh} new` : '', s.known ? `${s.known} you already knew` : ''].filter(Boolean);
+  const did = parts.length < 3 ? parts.join(' and ') : `${parts[0]}, ${parts[1]} and ${parts[2]}`;
   const gain = done.coverageAfter - done.coverageBefore;
   const w = (x: number) => `${(Math.min(1, x) * 100).toFixed(1)}%`;
   return html`<div class="view session">
@@ -327,12 +354,8 @@ export function summaryView(d: Data, done: Done): Html {
           <p class="sub" style="margin-top:0.5rem">${pct(done.coverageBefore)} → ${pct(done.coverageAfter)}</p>
         </div>`
       : ''}
-    ${done.unlocked.length
-      ? html`<div class="card unlocked">
-          <p><b>Typing unlocked</b> for ${count(done.unlocked.length, 'word')}: from now on you also type ${done.unlocked.length === 1 ? 'it' : 'them'} into sentences.</p>
-          <p class="ru" lang="${d.pack.lang}">${done.unlocked.slice(0, 8).join(' · ')}${done.unlocked.length > 8 ? ' …' : ''}</p>
-        </div>`
-      : ''}
+    ${unlockedCard(d, done, 'listen', 'Listening', (one) => `from now on you also hear ${one ? 'it' : 'them'} without seeing ${one ? 'it' : 'them'}.`)}
+    ${unlockedCard(d, done, 'write', 'Typing', (one) => `from now on you also type ${one ? 'it' : 'them'} into sentences.`)}
     <div class="spacer"></div>
     <button class="btn soft" data-act="restart">Restart this lesson</button>
     <button class="btn primary" data-act="home" style="margin-top:0.625rem">Back to Today</button>

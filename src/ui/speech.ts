@@ -19,10 +19,22 @@ export function initSpeech(): void {
   s.addEventListener?.('voiceschanged', load);
 }
 
+/**
+ * Nicer voices first. iPhone lists downloaded "premium" and "enhanced" voices next to the small built-in one,
+ * and a set of robot-like ones (Eloquence: Eddy, Flo, Grandma…) that would otherwise come first by name.
+ */
+function quality(v: SpeechSynthesisVoice): number {
+  const id = `${v.voiceURI} ${v.name}`.toLowerCase();
+  if (/eloquence|espeak|\b(?:eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/.test(id)) return 0;
+  return id.includes('premium') ? 3 : id.includes('enhanced') ? 2 : 1;
+}
+
+const region = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().replace('_', '-');
+
 function find(lang: string): SpeechSynthesisVoice | undefined {
-  const base = lang.split('-')[0].toLowerCase();
-  const local = voices.filter((v) => v.localService);
-  return local.find((v) => v.lang.toLowerCase() === lang.toLowerCase()) ?? local.find((v) => v.lang.toLowerCase().split(/[-_]/)[0] === base);
+  const want = lang.toLowerCase();
+  const local = voices.filter((v) => v.localService).sort((a, b) => quality(b) - quality(a));
+  return local.find((v) => region(v) === want) ?? local.find((v) => region(v).split('-')[0] === want.split('-')[0]);
 }
 
 /**
@@ -39,7 +51,17 @@ export function voiceFor(lang: string): SpeechSynthesisVoice | undefined {
 
 export const canSpeak = (lang: string) => !!synth() && !!voiceFor(lang);
 
-export function speak(text: string, lang: string): void {
+/** The voice in use has another accent than the pack ("pt-PT" for "pt-BR"): that region, else undefined. */
+export function otherAccent(lang: string): string | undefined {
+  const v = voiceFor(lang);
+  if (!v || region(v) === lang.toLowerCase()) return undefined;
+  const country = region(v).split('-')[1]?.toUpperCase();
+  return country && new Intl.DisplayNames(['en'], { type: 'region' }).of(country);
+}
+
+export const stopSpeech = () => synth()?.cancel();
+
+export function speak(text: string, lang: string, rate = 0.9): void {
   const s = synth();
   const voice = voiceFor(lang);
   if (!s || !voice || !text.trim()) return;
@@ -50,7 +72,7 @@ export function speak(text: string, lang: string): void {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = voice.lang;
   u.voice = voice;
-  u.rate = 0.9;
+  u.rate = rate;
   s.speak(u);
 }
 

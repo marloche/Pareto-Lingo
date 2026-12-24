@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { count, dayLabel, daysAgo, hourLabel, interval, longDate, pct, wordTags } from './format.ts';
+import { count, dayLabel, daysAgo, hourLabel, interval, longDate, megabytes, pct, wordTags } from './format.ts';
 
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
@@ -36,6 +36,8 @@ describe('format', () => {
     expect(longDate(new Date(2026, 10, 17))).toBe('Tuesday, 17 November');
     expect(hourLabel(0)).toBe('midnight');
     expect(hourLabel(4)).toBe('4:00 AM');
+    expect(megabytes(41_300_000)).toBe('41 MB');
+    expect(megabytes(940_000)).toBe('1 MB');
   });
 
   it('turns word info into readable tags', () => {

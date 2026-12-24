@@ -1,26 +1,26 @@
-// The five tabs (Today, Progress, Grammar, Listen, Settings), the Sources page and the app frame around them.
+// Today, Progress and Settings, the Grammar and Songs & shows pages, Sources, and the app frame around them.
+// (Practice is in views-drill.ts, the rest of the Library in views-library.ts.)
 import type { Item } from '../core/types.ts';
-import { cardKey, dayKey, shiftDay } from '../core/progress.ts';
+import { cardKey, dayKey, shiftDay, splitKey, type Mode } from '../core/progress.ts';
 import { isKnown } from '../core/srs.ts';
 import { coverage, packCurve } from '../core/coverage.ts';
-import { reviewsByDay } from '../core/stats.ts';
+import { forecast, reviewsByDay } from '../core/stats.ts';
 import { html, raw, type Html } from './html.ts';
 import { icon, mascot } from './icons.ts';
-import { count, dayLabel, daysAgo, hourLabel, longDate, pct } from './format.ts';
+import { count, daysAgo, hourLabel, longDate, megabytes, pct } from './format.ts';
 import { backupDue } from '../core/backup.ts';
-import { pastLessons, topics, TOPIC_RUN } from '../core/practice.ts';
-import { handwriting, HAND_RUN } from '../core/hand.ts';
 import { LISTEN, pickLink, SOURCES, type Pick, type PickKind } from '../content/listen.ts';
 import { tipFor } from '../content/tips.ts';
-import { exampleCard, ring, tl } from './parts.ts';
-import { canSpeak, platform, voiceSteps } from './speech.ts';
-import { LANGS, langInfo, type Data, type Route } from './state.ts';
+import { backLink, exampleCard, ring, tl } from './parts.ts';
+import { allowCards } from './audio.ts';
+import { canSpeak, otherAccent, platform, voiceSteps } from './speech.ts';
+import { LANGS, langInfo, lettersName, type Data, type MediaState, type Route } from './state.ts';
 
 const TABS = [
   { tab: 'today', label: 'Today', icon: 'home' },
+  { tab: 'practice', label: 'Practice', icon: 'dumbbell' },
+  { tab: 'library', label: 'Library', icon: 'book' },
   { tab: 'progress', label: 'Progress', icon: 'chart' },
-  { tab: 'grammar', label: 'Grammar', icon: 'book' },
-  { tab: 'listen', label: 'Listen', icon: 'music' },
   { tab: 'settings', label: 'Settings', icon: 'sliders' },
 ] as const;
 
@@ -62,6 +62,8 @@ export interface Plan {
   /** Today has reviews already (so it counts toward the streak). */
   studiedToday: boolean;
   dueTomorrow: number;
+  /** Cards in a session of about five minutes, when today's is a good deal longer. */
+  short?: number;
 }
 
 /** Today's backup reminder, shown only when a backup is due. Tapping it opens Settings at Backup. */
@@ -75,17 +77,32 @@ function backupChip(d: Data, now: Date): Html {
 /** The mascot sitting on a little cloud. */
 const perched = (mood: 'happy' | 'sleepy', w: number, cls = '') => html`<span class="perch ${cls}">${mascot(mood, w)}</span>`;
 
+/** The language in use, as a menu to switch it. */
+const langPill = (d: Data) =>
+  html`<label class="langpill"><span class="sr-only">Language</span><select id="lang-pick" data-change="lang">${LANGS.map((l) => html`<option value="${l.code}" ${l.code === d.pack.lang ? 'selected' : ''}>${l.name}</option>`)}</select>${icon('chev')}</label>`;
+
+/** Reviews waiting in the other languages you've studied; tapping one switches to it. */
+function otherDue(d: Data, now: Date): Html[] {
+  return LANGS.filter((l) => l.code !== d.pack.lang).flatMap((l) => {
+    const heard = d.settings.listenCards && canSpeak(l.tts);
+    const cards = [...d.cards.values()].filter((c) => c.itemId.startsWith(`${l.code}:`) && (c.mode === 'read' || (c.mode === 'listen' ? heard : d.settings.typeCards)));
+    const due = forecast(cards, now, d.settings.dayStartHour, 1)[0];
+    return due ? [html`<button class="chip sky" data-act="lang" data-lang="${l.code}">${l.name} · ${due} due</button>`] : [];
+  });
+}
+
 export function todayView(d: Data, plan: Plan, now: Date): Html {
   const lang = langInfo(d.pack.lang);
   const cov = coverage(d.pack.items, d.cards);
   const next = nextMilestone(d, cov.known);
-  const head = html`<div class="head"><p class="date">${longDate(now)}</p><h1 class="large" tabindex="-1">Today</h1></div>`;
+  const head = html`<div class="head"><p class="date">${longDate(now)}</p><div class="head-row"><h1 class="large" tabindex="-1">Today</h1>${langPill(d)}</div></div>`;
   const coverCard = html`<div class="card cover">${ring(cov.share)}<div>
       <div class="big">≈ ${pct(cov.share)}</div>
       <p class="sub">of everyday ${d.pack.name} you’d recognize</p>
       <p class="sub soft">${count(cov.known, 'word')}${next ? html` · next: ${pct(next.share, 0)} at ${next.words.toLocaleString('en-US')}` : ''}</p>
     </div></div>`;
   const backup = backupChip(d, now);
+  const others = otherDue(d, now);
 
   if (!plan.reviews && !plan.fresh) {
     const tomorrow = [plan.dueTomorrow ? count(plan.dueTomorrow, 'review') : '', plan.newTomorrow ? `${plan.newTomorrow} new` : '']
@@ -97,7 +114,13 @@ export function todayView(d: Data, plan: Plan, now: Date): Html {
       <div class="center"><h2 class="done-h">All done for today</h2>
         <p class="sub" style="margin-top:0.5rem">${tomorrow ? `Come back tomorrow: ${tomorrow}.` : 'Nothing is due tomorrow.'}${plan.streak && plan.studiedToday ? html`<br>Today counts for your ${plan.streak}-day streak.` : ''}</p></div>
       ${coverCard}
-      ${backup.__html ? html`<div class="chips">${backup}</div>` : ''}
+      ${others.length || backup.__html ? html`<div class="chips">${others}${backup}</div>` : ''}
+      <div class="tiles lib">
+        ${d.stories === null
+          ? html`<a class="tile go lemon" href="#library">${icon('book')}<b>Library</b><span>words, grammar, songs</span></a>`
+          : html`<a class="tile go pink" href="#stories">${icon('story')}<b>Read a story</b><span>pictures and a narrator</span></a>`}
+        <a class="tile go sky" href="#practice">${icon('dumbbell')}<b>Practice</b><span>drills and past lessons</span></a>
+      </div>
       ${tipCard(d, now)}
       <div class="spacer"></div>
       ${plan.moreLeft ? html`<button class="btn soft" data-act="more">Learn 5 more</button>` : ''}
@@ -110,7 +133,9 @@ export function todayView(d: Data, plan: Plan, now: Date): Html {
     .filter(Boolean)
     .join(' and ');
   const bubble = first
-    ? d.kindTotal.letter
+    ? lettersName(d) !== 'Alphabet'
+      ? html`${tl(d, lang.hello)} Let’s start with the most common words and how they sound: ${plan.fresh} new today.`
+    : d.kindTotal.letter
       ? html`${tl(d, lang.hello)} Let’s start with the alphabet: ${count(plan.fresh, 'letter')} today.`
       : html`${tl(d, lang.hello)} Let’s start with the most common words: ${plan.fresh} today.`
     : html`${tl(d, lang.hello)} ${todo} today.`;
@@ -119,9 +144,10 @@ export function todayView(d: Data, plan: Plan, now: Date): Html {
     <div class="card hero">
       <div class="hello">${perched('happy', 84)}<p class="bubble">${bubble}</p></div>
       <button class="btn primary go" data-act="start">${icon('play')}Start session<span class="btn-meta">~${plan.minutes} min</span></button>
+      ${plan.short ? html`<button class="btn soft" data-act="start" data-limit="${plan.short}">Just 5 minutes</button>` : ''}
     </div>
     ${coverCard}
-    ${streak || backup.__html ? html`<div class="chips">${streak}${backup}</div>` : ''}
+    ${streak || others.length || backup.__html ? html`<div class="chips">${streak}${others}${backup}</div>` : ''}
     ${tipCard(d, now)}
   </div>`;
 }
@@ -135,7 +161,7 @@ function tipCard(d: Data, now: Date): Html {
 
 const KIND: Record<PickKind, string> = { song: 'Song', youtube: 'YouTube', podcast: 'Podcast', cartoon: 'Cartoon', series: 'Series' };
 /** How to find a song's lyrics in the language itself. */
-const LYRICS: Record<string, string> = { ru: 'текст песни', ja: '歌詞', zh: '歌词' };
+const LYRICS: Record<string, string> = { pt: 'letra', ru: 'текст песни', ja: '歌詞', zh: '歌词' };
 /** Text in a script other than Latin gets the pack's language, so it is read (and drawn) right. */
 const inLang = (d: Data, text: string) => (/[^\u0000-\u024F\u2000-\u206F]/.test(text) ? html`<span lang="${d.pack.lang}">${text}</span>` : text);
 
@@ -153,10 +179,10 @@ function pickRow(d: Data, p: Pick): Html {
   </a>`;
 }
 
-/** Listen: songs, and shows, channels and podcasts made for learners, in the language you're learning. */
+/** Songs & shows: songs, and shows, channels and podcasts made for learners, in the language you're learning. */
 export function listenView(d: Data): Html {
   const list = LISTEN[d.pack.lang];
-  const head = html`<h1 class="large" tabindex="-1">Listen</h1>`;
+  const head = html`${backLink('#library', 'Library')}<h1 class="large" tabindex="-1">Songs &amp; shows</h1>`;
   if (!list) return html`<div class="view">${head}<p class="sub">No picks for ${d.pack.name} yet.</p></div>`;
   const used = [...new Set([...list.songs, ...list.watch].map((p) => p.src))].map((id) => SOURCES[id]);
   const lyrics = LYRICS[d.pack.lang];
@@ -203,8 +229,8 @@ function curve(d: Data, known: number, share: number): Html {
 
 export function progressView(d: Data, now: Date): Html {
   const cov = coverage(d.pack.items, d.cards);
-  const known = (kind: Item['kind']) => d.pack.items.filter((i) => i.kind === kind && isKnownCard(d, i.id, 'read')).length;
-  const typing = [...d.cards.values()].filter((c) => c.mode === 'write' && isKnown(c.srs) && d.byId.has(c.itemId)).length;
+  const known = (kind: Item['kind']) => d.pack.items.filter((i) => i.kind === kind && isKnownCard(d, i.id)).length;
+  const by = (mode: Mode) => [...d.cards.values()].filter((c) => c.mode === mode && isKnown(c.srs) && d.byId.has(c.itemId)).length;
   const words = d.kindTotal.word ?? 0;
   const miles = packCurve(d.pack.items, MILESTONES.filter((m) => m <= words).slice(0, 5));
   const byDay = reviewsByDay(d.log, d.settings.dayStartHour);
@@ -216,16 +242,17 @@ export function progressView(d: Data, now: Date): Html {
       <div class="cc-head"><b class="big">≈ ${pct(cov.share)}</b><span class="sub">of everyday ${d.pack.name}</span></div>
       ${curve(d, cov.known, cov.share)}
       <div class="mini">
-        ${d.kindTotal.letter ? html`<div><b>${known('letter')}/${d.kindTotal.letter}</b><span>letters</span></div>` : ''}
+        ${d.kindTotal.letter ? html`<div><b>${known('letter')}/${d.kindTotal.letter}</b><span>${lettersName(d) === 'Alphabet' ? 'letters' : lettersName(d).toLowerCase()}</span></div>` : ''}
         <div><b>${cov.known.toLocaleString('en-US')}</b><span>words</span></div>
         <div><b>${known('grammar')}/${d.kindTotal.grammar ?? 0}</b><span>grammar</span></div>
-        <div><b>${typing}</b><span>typing</span></div>
+        <div><b>${by('listen')}</b><span>by ear</span></div>
+        <div><b>${by('write')}</b><span>typing</span></div>
       </div>
     </div>
     <div class="card mile">
       ${miles.map((m) => html`<div class="${cov.known >= m.words ? 'done' : ''}"><span class="dot">${cov.known >= m.words ? icon('check') : ''}</span>${m.words.toLocaleString('en-US')} words<b>${pct(m.share, 0)}</b></div>`)}
     </div>
-    ${practiceLists(d, now)}
+    ${upcoming(d, now)}
     <div class="card heatcard">
       <p class="sub">Last 4 weeks</p>
       <div class="heat" role="img" aria-label="Studied on ${days.filter((n) => n > 0).length} of the last 28 days">
@@ -235,32 +262,32 @@ export function progressView(d: Data, now: Date): Html {
   </div>`;
 }
 
-/** Practice: repeat a past lesson or a topic. Nothing in a practice run is saved. */
-function practiceLists(d: Data, now: Date): Html {
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** How many cards come back on each of the next seven days: one bar a day, its number on top. */
+function upcoming(d: Data, now: Date): Html {
+  const allowed = allowCards(d);
+  const cards = [...d.cards.values()].filter((c) => {
+    const item = d.byId.get(splitKey(c.key).itemId);
+    return !!item && allowed(item, c.mode);
+  });
+  if (!cards.length) return html``;
   const h = d.settings.dayStartHour;
-  const days = pastLessons(d.log, (id) => d.byId.has(id), h, 7);
-  const tops = topics(d.pack.items, (k) => d.cards.has(k));
-  const hand = handwriting(d.pack.items, (k) => d.cards.has(k));
-  if (!days.length && !tops.length) return html``;
-  const row = (set: string, label: string, meta: string, ic: 'restart' | 'pen' = 'restart') =>
-    html`<button class="li" data-act="practice" data-set="${set}"><span class="ic now">${icon(ic)}</span><span>${label}</span><span class="meta">${meta}</span>${icon('chev', 'chev')}</button>`;
-  return html`<p class="group-h" style="margin-top:0.5rem">Practice</p>
-    <p class="sub" style="margin:-0.25rem 0 0 0.875rem">Repeat for extra practice. It doesn’t change when cards come back.</p>
-    ${days.length
-      ? html`<p class="group-h">Past lessons</p>
-        <div class="list">${days.map((s) => row(s.id, dayLabel(s.title, now, h), `${count(s.keys.length, 'card')} · ${s.right} right`))}</div>`
-      : ''}
-    ${tops.length
-      ? html`<p class="group-h">By topic</p>
-        <div class="list">
-          ${tops.map((s) => row(s.id, s.title, s.keys.length > TOPIC_RUN ? `${TOPIC_RUN} of ${s.keys.length} cards` : count(s.keys.length, 'card')))}
-          ${hand ? row(hand.id, 'Handwriting: letters', hand.keys.length > HAND_RUN ? `${HAND_RUN} of ${hand.keys.length} letters` : count(hand.keys.length, 'letter'), 'pen') : ''}
-        </div>`
-      : ''}`;
+  const days = forecast(cards, now, h, 7);
+  const [y, m, day] = dayKey(now, h).split('-').map(Number);
+  const name = (i: number) => (i ? WEEKDAY[new Date(y, m - 1, day + i, 12).getDay()] : 'Today');
+  const top = Math.max(1, ...days);
+  return html`<div class="card upcoming">
+    <p class="sub" id="up-h">Reviews in the next 7 days</p>
+    <ol class="cols" aria-labelledby="up-h">
+      ${days.map((n, i) => html`<li><span class="n">${n}</span><i style="--v:${(n / top).toFixed(3)};--i:${i}" aria-hidden="true"></i><span class="d">${name(i)}</span></li>`)}
+    </ol>
+    <p class="src">Today counts what is due now. New words add to it as you go.</p>
+  </div>`;
 }
 
-const isKnownCard = (d: Data, itemId: string, mode: 'read' | 'write') => {
-  const c = d.cards.get(cardKey(itemId, mode));
+const isKnownCard = (d: Data, itemId: string) => {
+  const c = d.cards.get(cardKey(itemId, 'read'));
   return !!c && isKnown(c.srs);
 };
 
@@ -272,7 +299,7 @@ const grammarState = (d: Data, id: string): GrammarState => {
 
 export function grammarView(d: Data): Html {
   const items = d.pack.items.filter((i) => i.kind === 'grammar');
-  return html`<div class="view">
+  return html`<div class="view">${backLink('#library', 'Library')}
     <h1 class="large" tabindex="-1">Grammar</h1>
     <p class="sub" style="margin-top:-0.375rem">${items.length} patterns, each right after the words it needs.</p>
     <div class="list">
@@ -289,7 +316,7 @@ export function grammarView(d: Data): Html {
 
 export function grammarDetailView(d: Data, id: string): Html {
   const g = d.byId.get(id);
-  const back = html`<a class="back" href="#grammar">${icon('back')}Grammar</a>`;
+  const back = backLink('#grammar', 'Grammar');
   if (!g || g.kind !== 'grammar') return html`<div class="view">${back}<p class="notice">That pattern isn’t in this pack.</p></div>`;
   if (grammarState(d, id) === 'lock') {
     return html`<div class="view">${back}<h1 class="gtitle" tabindex="-1">${g.title}</h1><p class="notice">This one arrives after word ${d.wordsBefore.get(id) ?? 0}.</p></div>`;
@@ -301,7 +328,23 @@ export function grammarDetailView(d: Data, id: string): Html {
   </div>`;
 }
 
-export function settingsView(d: Data, now: Date, atBackup = false): Html {
+/** Offline media: what is on this device, and buttons to download or delete it. */
+function mediaRows(media: MediaState): Html {
+  const f = media.files;
+  if (!f) return html``;
+  const all = media.saved >= f.n;
+  return html`<p class="group-h">Offline</p>
+    <div class="list">
+      <button class="li" data-act="media-save"${raw(all ? ' disabled' : '')}>${icon('down')}Keep audio and stories on this device<span class="meta" aria-live="polite">${all ? 'all saved' : media.busy ? `${Math.floor((100 * media.saved) / f.n)}% · stop` : megabytes((f.bytes * (f.n - media.saved)) / f.n)}</span></button>
+      ${media.saved && !media.busy ? html`<button class="li" data-act="media-remove">${icon('x')}Delete them from this device</button>` : ''}
+    </div>
+    <p class="foot">Lessons always work offline. Stories and word recordings do once you have opened them, or saved them here.</p>`;
+}
+
+const toggle = (act: string, label: string, sub: string, on: boolean) =>
+  html`<div class="li"><span class="pk"><span id="${act}-l">${label}</span>${sub ? html`<span class="by">${sub}</span>` : ''}</span><button class="switch" role="switch" aria-checked="${on}" aria-labelledby="${act}-l" data-act="toggle" data-key="${act}"></button></div>`;
+
+export function settingsView(d: Data, now: Date, media: MediaState, atBackup = false): Html {
   const s = d.settings;
   const lang = langInfo(d.pack.lang);
   const hours = [0, 1, 2, 3, 4, 5, 6];
@@ -309,11 +352,7 @@ export function settingsView(d: Data, now: Date, atBackup = false): Html {
     <h1 class="large" tabindex="-1">Settings</h1>
     <p class="group-h">Language</p>
     <div class="list">
-      ${LANGS.map((l) =>
-        l.ready
-          ? html`<button class="li" data-act="lang" data-lang="${l.code}" aria-pressed="${l.code === d.pack.lang}">${l.name} · <span lang="${l.code}">${l.native}</span>${l.code === d.pack.lang ? html`<span class="val" style="color:var(--mint-ink)">${icon('check')}</span>` : ''}</button>`
-          : html`<div class="li locked">${l.name} · <span lang="${l.code}">${l.native}</span><span class="meta">coming</span></div>`,
-      )}
+      ${LANGS.map((l) => html`<button class="li" data-act="lang" data-lang="${l.code}" aria-pressed="${l.code === d.pack.lang}"><span>${l.name} · <span lang="${l.code}">${l.native}</span></span>${l.code === d.pack.lang ? html`<span class="val" style="color:var(--mint-ink)">${icon('check')}</span>` : ''}</button>`)}
     </div>
     <p class="group-h">Study</p>
     <div class="list">
@@ -323,11 +362,16 @@ export function settingsView(d: Data, now: Date, atBackup = false): Html {
       <label class="li" for="day-start">Day starts at<select id="day-start" data-change="day-start">
         ${hours.map((h) => html`<option value="${h}" ${h === s.dayStartHour ? 'selected' : ''}>${hourLabel(h)}</option>`)}
       </select></label>
-      <div class="li"><span id="ra">Read aloud</span><button class="switch" role="switch" aria-checked="${s.speak}" aria-labelledby="ra" data-act="speak-toggle"></button></div>
+      ${toggle('speak', 'Read aloud', 'words and sentences, by themselves', s.speak)}
+      ${toggle('listenCards', 'Listening cards', 'hear a word you know, recall its meaning', s.listenCards)}
+      ${toggle('typeCards', 'Typing cards', 'type a word you know well into a sentence', s.typeCards)}
     </div>
     ${!canSpeak(d.pack.tts)
       ? html`<p class="foot voice-help">No ${lang.name} voice on this device yet, so the speaker buttons can’t talk. ${voiceSteps(lang.name)}${platform() === 'windows' ? html` <a href="ms-settings:speech">Open speech settings</a>` : ''} Online voices aren’t used, so nothing you study leaves the device.</p>`
-      : ''}
+      : otherAccent(d.pack.tts)
+        ? html`<p class="foot voice-help">The ${lang.name} voice on this device is from ${otherAccent(d.pack.tts)}, so its accent differs from what the lessons describe. ${voiceSteps(lang.name)}</p>`
+        : ''}
+    ${mediaRows(media)}
     <p class="group-h">Backup</p>
     <div class="list">
       <button class="li" id="backup" data-act="export"${raw(atBackup ? ' data-focus' : '')}>${icon('down')}Export progress<span class="meta${backupDue(d.log, s.lastBackup, now.getTime()) === undefined ? '' : ' due'}">${s.lastBackup === undefined ? 'no backup yet' : `last: ${daysAgo(s.lastBackup, now.getTime())}`}</span></button>

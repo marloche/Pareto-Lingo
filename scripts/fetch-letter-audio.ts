@@ -10,7 +10,7 @@ import { LETTERS } from './lib/ru-alphabet.ts';
 const RAW = 'data/raw/commons';
 const OUT = 'public/audio/ru';
 const API = 'https://commons.wikimedia.org/w/api.php';
-const UA = { 'User-Agent': 'pareto-lingo-pack-build/1.0 (https://github.com/marloche/Pareto-Lingo)' };
+const UA = { 'User-Agent': 'language-pack-build/1.0' };
 mkdirSync(RAW, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 

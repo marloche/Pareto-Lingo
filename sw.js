@@ -3,6 +3,11 @@ const VERSION = '__VERSION__';
 const ASSETS = __ASSETS__;
 const PREFIX = 'pareto-lingo-';
 const CACHE = `${PREFIX}${VERSION}`;
+// Stories and word recordings: too much to download with every update, so each file is kept once it has
+// been used (or saved from Settings, see src/media.ts), and updates leave this cache alone. The files
+// never change under the same name; if they ever do, raise the number here and in src/media.ts.
+const MEDIA = `${PREFIX}media-1`;
+const isMedia = (url) => /\/(?:stories|audio\/pt)\//.test(new URL(url).pathname);
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', ...ASSETS])).then(() => self.skipWaiting()));
@@ -13,7 +18,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE && k !== MEDIA).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -40,8 +45,22 @@ self.addEventListener('fetch', (e) => {
   }
   // ignoreVary: servers may send "Vary: Origin", and module scripts carry an Origin header the precache didn't.
   const range = req.headers.get('range');
+  if (isMedia(req.url)) {
+    e.respondWith(media(req.url).then((res) => (range && res.status === 200 ? partial(res, range) : res)));
+    return;
+  }
   e.respondWith(caches.match(req, { ignoreVary: true }).then((hit) => (hit ? (range ? partial(hit, range) : hit) : fetch(req))));
 });
+
+// The whole file from the media cache; the first time, from the server (never in ranges, which can't be kept).
+async function media(url) {
+  const cache = await caches.open(MEDIA);
+  const hit = await cache.match(url, { ignoreVary: true });
+  if (hit) return hit;
+  const res = await fetch(url);
+  if (res.ok) await cache.put(url, res.clone()).catch(() => undefined); // no space left: play it anyway
+  return res;
+}
 
 // Safari fetches audio in byte ranges ("Range: bytes=0-1" first) and won't play a file when a
 // cached whole-file 200 comes back instead of 206 Partial Content, so slice the cached file.

@@ -6,9 +6,15 @@ import type { PracticeSet } from './practice.ts';
 /** Letters in one handwriting run (about 30 seconds each). */
 export const HAND_RUN = 10;
 
+/** A letter with its capital, "Б б" (Portuguese "letters" are spellings like "lh", which need no writing practice). */
+const isPair = (text: string) => {
+  const [big, small, more] = letterForms(text);
+  return !!small && !more && [...small].length === 1 && big.toLowerCase() === small;
+};
+
 /** The letters you've studied, to practice writing; undefined before you've studied any. */
 export function handwriting(items: readonly Item[], hasCard: (key: string) => boolean): PracticeSet | undefined {
-  const keys = items.filter((i) => i.kind === 'letter').map((i) => `${i.id}|read`).filter(hasCard);
+  const keys = items.filter((i) => i.kind === 'letter' && isPair(i.text)).map((i) => `${i.id}|read`).filter(hasCard);
   return keys.length ? { id: 'hand:letters', title: 'Handwriting', keys } : undefined;
 }
 

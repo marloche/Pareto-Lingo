@@ -19,6 +19,9 @@ export function interval(ms: number, soon = false): string {
 /** 0.5136 → "51.4%". */
 export const pct = (x: number, digits = 1) => `${(x * 100).toFixed(digits)}%`;
 
+/** 41234567 → "41 MB". */
+export const megabytes = (bytes: number) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
+
 /** "1 review", "3 reviews". */
 export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
@@ -49,7 +52,10 @@ export const hourLabel = (h: number) => (h === 0 ? 'midnight' : `${h % 12 || 12}
 /** Grammar info for a word, as tags: "impf · ↔ захотеть" → ["imperfective", "pair: захотеть"]. */
 export function wordTags(pos: string | undefined, info: string | undefined): string[] {
   const tags: string[] = [];
-  const POS: Record<string, string> = { noun: 'noun', verb: 'verb', adj: 'adjective', pron: 'pronoun' };
+  const POS: Record<string, string> = {
+    noun: 'noun', verb: 'verb', adj: 'adjective', pron: 'pronoun', adv: 'adverb', prep: 'preposition', conj: 'conjunction',
+    article: 'article', contraction: 'contraction', num: 'number', intj: 'exclamation', phrase: 'phrase',
+  };
   if (pos && POS[pos]) tags.push(POS[pos]);
   const INFO: Record<string, string> = { m: 'masculine', f: 'feminine', n: 'neuter', pf: 'perfective', impf: 'imperfective', 'indecl.': 'doesn’t change', 'pl only': 'plural only' };
   for (const part of (info ?? '').split(' · ')) {

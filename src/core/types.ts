@@ -30,9 +30,13 @@ export interface Item {
   stressed?: string;
   /** Japanese kana / Chinese pinyin with tone marks. */
   reading?: string;
-  /** noun, verb, adj, other, pron. */
+  /** Portuguese nouns: the article that shows the gender, "o", "a" or "o / a"; shown in front of the word. */
+  article?: string;
+  /** Pronunciation in the phonetic alphabet, without slashes: "ˈka.zɐ". */
+  ipa?: string;
+  /** noun, verb, adj, pron, adv, prep…, "phrase" for a set phrase, or other. */
   pos?: string;
-  /** Short grammar info: "f", "pf · ↔ говорить". */
+  /** Short grammar info: "f", "pf · ↔ говорить", "de + o". */
   info?: string;
   /** English meanings, most common first. */
   gloss: string[];
@@ -41,11 +45,11 @@ export interface Item {
   /** Words only: share of corpus tokens this word accounts for (all forms merged). */
   share?: number;
   examples: Example[];
-  /** Grammar and letters: short title, e.g. "Having: у меня есть". */
+  /** Grammar and letters: short title, e.g. "Having: у меня есть". A "letter" can also be a spelling like "lh". */
   title?: string;
   /** Grammar: explanation. Letters: sound hint. */
   note?: string;
-  /** Letters: a recording of the letter's name, relative to the app ("audio/ru/letter-02.m4a"). */
+  /** A recording of the word, or of the letter's name, relative to the app ("audio/ru/letter-02.m4a"). */
   audio?: string;
   /** Letters: what the device voice says to show the sound ("ба"); absent for letters with no sound (ъ ь). */
   sound?: string;
@@ -72,7 +76,9 @@ export interface Pack {
   /** BCP-47 language for speech synthesis, "ru-RU". */
   tts: string;
   /** Which answer matcher in src/lang to use. */
-  matcher: 'ru' | 'ja' | 'zh';
+  matcher: 'pt' | 'ru' | 'ja' | 'zh';
+  /** What to call the `letter` items: "Alphabet" unless set. */
+  letters?: string;
   /** License of the pack data as a whole. */
   license: string;
   /** The corpus the frequencies come from, and its size in tokens (the coverage denominator). */

@@ -1,12 +1,24 @@
 // Small pieces shared by the screens.
-import type { Example } from '../core/types.ts';
-import { html, type Html } from './html.ts';
-import { icon } from './icons.ts';
-import { sayable, type Data } from './state.ts';
-import { canSpeak } from './speech.ts';
+import type { Example, Item } from '../core/types.ts';
+import { cardKey, type CardRecord } from '../core/progress.ts';
+import { isKnown } from '../core/srs.ts';
+import { isTricky } from '../core/study.ts';
+import { html, raw, type Html } from './html.ts';
+import { icon, type IconName } from './icons.ts';
+import { sayable, wordOf, type Data } from './state.ts';
+import { canHear } from './audio.ts';
+
+/** Marks the element that gets focus when a screen opens, so a screen reader starts there. */
+export const FOCUS = raw(' data-focus tabindex="-1"');
+export const focusIf = (on: boolean) => (on ? FOCUS : '');
 
 /** Target-language text, tagged with its language so screen readers switch voice. */
 export const tl = (d: Data, text: string | Html) => html`<span lang="${d.pack.lang}">${text}</span>`;
+
+/** A word with its article in front, when it has one: "a casa". The article shows the gender. */
+export const withArticle = (item: Item): Html => html`${item.article ? html`<span class="art">${item.article} </span>` : ''}${wordOf(item)}`;
+
+export const meaningOf = (item: Item) => item.gloss.slice(0, 3).join(' · ');
 
 /** A sentence with the taught word highlighted, or blanked out for a typing test. */
 export function sentence(d: Data, ex: Example, mode: 'mark' | 'blank' = 'mark'): Html {
@@ -21,21 +33,68 @@ export function sentence(d: Data, ex: Example, mode: 'mark' | 'blank' = 'mark'):
 }
 
 /**
- * Round "read aloud" button; app.ts speaks `text` when it is tapped. Without a voice for the language it
- * looks switched off, and a tap says how to add one.
+ * Round "read aloud" button; app.ts plays `text` when it is tapped (slowly on the second tap). With no
+ * recording and no voice for the language it looks switched off, and a tap says how to add one.
  */
-export const speakButton = (d: Data, text: string, small = false) => {
-  const on = canSpeak(d.pack.tts);
-  return html`<button class="speak ${small ? 'sm' : ''}${on ? '' : ' off'}" data-act="speak" data-say="${sayable(d, text)}" aria-label="${on ? 'Read aloud' : `Read aloud: no ${d.pack.name} voice on this device yet`}">${icon('speaker')}</button>`;
+export const speakButton = (d: Data, text: string, size: '' | 'sm' | 'xl' = '') => {
+  const on = canHear(d, text);
+  return html`<button type="button" class="speak ${size}${on ? '' : ' off'}" data-act="speak" data-say="${sayable(d, text)}" aria-label="${on ? 'Read aloud' : `Read aloud: no ${d.pack.name} voice on this device yet`}">${icon('speaker')}</button>`;
 };
 
 const CREDIT: Record<string, string> = { tatoeba: 'Sentences: Tatoeba (CC BY 2.0 FR)' };
 
-/** Example sentence card: sentence (highlighted) and its translation; `credit` adds where it's from. */
+/** Example sentence card: sentence (highlighted), its translation and a speaker; `credit` adds where it's from. */
 export function exampleCard(d: Data, ex: Example, credit = false): Html {
   const from = credit ? CREDIT[ex.src.split(':')[0]] : undefined;
-  return html`<div class="card ex"><p class="ru">${sentence(d, ex)}</p><p class="en">${ex.en}</p>${from ? html`<p class="src">${from}</p>` : ''}</div>`;
+  return html`<div class="card ex"><div class="ex-row"><div><p class="ru">${sentence(d, ex)}</p><p class="en">${ex.en}</p></div>${speakButton(d, ex.text, 'sm')}</div>${from ? html`<p class="src">${from}</p>` : ''}</div>`;
 }
+
+/** Example cards, with the source credit on the last one. */
+export const examples = (d: Data, list: readonly Example[]) => list.map((e, i) => exampleCard(d, e, i === list.length - 1));
+
+/** Where you are with an item: known, still learning, or not started. */
+export type Standing = 'known' | 'learning' | 'new';
+export function standing(d: Data, id: string): Standing {
+  const c = d.cards.get(cardKey(id, 'read'));
+  return !c ? 'new' : isKnown(c.srs) ? 'known' : 'learning';
+}
+
+/** Any of the word's cards has been forgotten several times. */
+export const trickyWord = (d: Data, id: string) => (['read', 'listen', 'write'] as const).some((m) => isTricky(d.cards.get(cardKey(id, m))));
+
+export const trickyChip = (c: CardRecord | undefined) =>
+  isTricky(c) ? html`<span class="chip lemon">${icon('flag')}Tricky · forgotten ${c!.srs.lapses}×</span>` : '';
+
+/** Your own note on a word, on the answer side. */
+export const ownNote = (c: CardRecord | undefined) => (c?.note ? html`<p class="mynote"><span class="sr-only">Your note: </span>${c.note}</p>` : '');
+
+const STANDING: Record<Standing, { icon: IconName; cls: string; label: string }> = {
+  known: { icon: 'check', cls: 'done', label: 'known' },
+  learning: { icon: 'dot', cls: 'now', label: 'learning' },
+  new: { icon: 'dot', cls: 'lock', label: 'to come' },
+};
+
+/** A word in a list: how you stand with it, the word, its meaning. */
+export function wordRow(d: Data, item: Item, extra?: string): Html {
+  const st = STANDING[standing(d, item.id)];
+  return html`<a class="li wordli" href="#word/${encodeURIComponent(item.id)}">
+    <span class="ic ${st.cls}">${icon(st.icon)}</span>
+    <span class="pk"><span class="t"><b lang="${d.pack.lang}">${withArticle(item)}</b>${extra ? html` <span class="by">${extra}</span>` : ''}</span><span class="by">${meaningOf(item)}</span></span>
+    <span class="sr-only">(${st.label})</span>
+    ${trickyWord(d, item.id) ? html`<span class="meta due">tricky</span>` : item.rank ? html`<span class="meta">#${item.rank.toLocaleString('en-US')}</span>` : ''}
+    ${icon('chev', 'chev')}</a>`;
+}
+
+/** Keys for the letters a plain keyboard lacks; they type into the field above them. */
+export function accentKeys(d: Data): Html {
+  const keys: Record<string, string> = { pt: 'á â ã à ç é ê í ó ô õ ú' };
+  const list = keys[d.pack.lang];
+  return list
+    ? html`<div class="accents" role="group" aria-label="Letters with accents" lang="${d.pack.lang}">${list.split(' ').map((ch) => html`<button type="button" data-act="accent" data-ch="${ch}">${ch}</button>`)}</div>`
+    : html``;
+}
+
+export const backLink = (href: string, label: string) => html`<a class="back" href="${href}">${icon('back')}${label}</a>`;
 
 /** Coverage ring, `share` 0–1. */
 export function ring(share: number, size = 96, label = true): Html {

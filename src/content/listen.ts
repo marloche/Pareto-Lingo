@@ -1,9 +1,18 @@
 // The Listen page: songs, and shows, channels and podcasts made for learners, per language. Each pick
-// comes from a learner guide in SOURCES (checked 2026-12-07); the "why" is a short paraphrase of that
+// comes from a learner guide in SOURCES (checked 2026-12-07; Portuguese 2026-12-23); the "why" is a short paraphrase of that
 // guide's reason. Titles and names only: no lyrics. Links open a search outside the app (YouTube, or the
 // web for podcasts), so the app itself fetches nothing.
 
 export const SOURCES = {
+  'fluentu-pt-songs': { name: 'FluentU: Learn Portuguese with songs', url: 'https://www.fluentu.com/blog/portuguese/learn-portuguese-songs/' },
+  'culturetrip-pt-songs': { name: 'Culture Trip: Portuguese pop songs that will help you learn Portuguese', url: 'https://theculturetrip.com/south-america/brazil/articles/portuguese-pop-songs-that-will-help-you-learn-portuguese' },
+  'speechling-pt-songs': { name: 'Speechling: 10 Brazilian songs to learn Portuguese (2020)', url: 'https://speechling.com/blog/top-10-brazilian-songs-to-help-you-to-learn-portuguese-through-music' },
+  'lyricfluent-pt-songs': { name: 'Lyric Fluent: Portuguese songs for beginners', url: 'https://lyricfluent.com/blog/beginner_song_recommendations/learn_portuguese_through_songs_for_beginners' },
+  'refold-pt': { name: 'Refold: Portuguese resources', url: 'https://refold.la/resources/portuguese' },
+  'fluentu-pt-youtube': { name: 'FluentU: Portuguese YouTube channels', url: 'https://www.fluentu.com/blog/portuguese/learn-portuguese-videos/' },
+  'fluentu-pt-cartoons': { name: 'FluentU: Learn Portuguese with cartoons', url: 'https://www.fluentu.com/blog/portuguese/learn-portuguese-cartoons/' },
+  'lingopie-pt-kids': { name: 'Lingopie: best kids’ shows to learn Portuguese', url: 'https://lingopie.com/blog/best-kids-shows-to-learn-portuguese/' },
+  'fluentu-pt-tv': { name: 'FluentU: Portuguese TV shows', url: 'https://www.fluentu.com/blog/portuguese/learn-portuguese-tv-shows/' },
   'rbth-songs': { name: 'Russia Beyond: 12 best songs for learning Russian (2020)', url: 'https://www.rbth.com/education/332628-songs-learning-russian' },
   'fluentu-ru-songs': { name: 'FluentU: Learn Russian with music, 15 easy songs', url: 'https://www.fluentu.com/blog/russian/learn-russian-with-music/' },
   'storylearning-ru': { name: 'StoryLearning: Russian YouTube channels', url: 'https://storylearning.com/learn/russian/russian-tips/russian-youtube-channels' },
@@ -47,6 +56,31 @@ export interface ListenList {
 }
 
 export const LISTEN: Record<string, ListenList> = {
+  pt: {
+    songs: [
+      { title: 'Chiclete com Banana', en: 'Chewing gum with banana', by: 'Gilberto Gil', kind: 'song', why: 'Slow and very clearly sung: a good first one.', src: 'fluentu-pt-songs' },
+      { title: 'Mas que Nada', en: 'No way', by: 'Jorge Ben Jor', kind: 'song', why: 'Sung fairly slowly; the present tense and everyday expressions.', src: 'culturetrip-pt-songs' },
+      { title: 'Boa Sorte', en: 'Good luck', by: 'Vanessa da Mata & Ben Harper', kind: 'song', why: 'He sings her Portuguese lines back in English, almost word for word.', src: 'lyricfluent-pt-songs' },
+      { title: 'Já Sei Namorar', en: 'I already know how to date', by: 'Tribalistas', kind: 'song', why: 'Everyday verbs; picked for beginners.', src: 'speechling-pt-songs' },
+      { title: 'Vou Deixar', en: 'I’m going to let you', by: 'Paula Lima', kind: 'song', why: 'Simple lyrics built on vou + verb.', src: 'fluentu-pt-songs' },
+      { title: 'Monomania', by: 'Clarice Falcão', kind: 'song', why: 'A funny little story about singing the same thing again and again. Beginner.', src: 'lyricfluent-pt-songs' },
+      { title: 'Deixa Acontecer', en: 'Let it happen', by: 'Grupo Revelação', kind: 'song', why: 'Samba with a chorus that says one thing and repeats it. Beginner.', src: 'lyricfluent-pt-songs' },
+      { title: 'Chuá Tchibum', en: 'Splish splash', by: 'Mundo Bita', kind: 'song', why: 'A children’s song about a day at the beach. Beginner.', src: 'lyricfluent-pt-songs' },
+      { title: 'Burguesinha', en: 'Little rich girl', by: 'Seu Jorge', kind: 'song', why: 'A simple description of someone’s day.', src: 'fluentu-pt-songs' },
+      { title: 'Chega de Saudade', en: 'No more longing', by: 'João Gilberto', kind: 'song', why: 'Bossa nova with lots of repetition and small words in -inho.', src: 'fluentu-pt-songs' },
+    ],
+    watch: [
+      { title: 'Immerse in Portuguese', by: 'YouTube channel', kind: 'youtube', why: 'Easy Brazilian Portuguese to follow from the very start.', src: 'refold-pt', q: 'Immerse in Portuguese' },
+      { title: 'Speaking Brazilian Language School', by: 'Virginia Langhammer', kind: 'youtube', why: 'Many videos in Portuguese with subtitles in both languages. Beginner to intermediate.', src: 'fluentu-pt-youtube', q: 'Speaking Brazilian Language School' },
+      { title: 'Bárbara From Brazil', by: 'YouTube channel', kind: 'youtube', why: 'Easy Portuguese with subtitles. Beginner.', src: 'refold-pt', q: 'Bárbara From Brazil Portuguese' },
+      { title: 'Turma da Mônica', en: 'Monica and Friends', by: 'cartoon', kind: 'cartoon', why: 'Simple, clear language and everyday life in Brazil. Beginner.', src: 'lingopie-pt-kids', q: 'Turma da Mônica' },
+      { title: 'BookBox', en: 'animated stories', by: 'YouTube channel', kind: 'cartoon', why: 'Short fables with Portuguese subtitles to read along.', src: 'fluentu-pt-cartoons', q: 'BookBox português brasileiro' },
+      { title: 'Peppa Pig', en: 'in Portuguese', by: 'cartoon', kind: 'cartoon', why: 'Simple words, and the pictures show what you miss.', src: 'fluentu-pt-youtube', q: 'Peppa Pig português Brasil' },
+      { title: 'O Show da Luna', en: 'Earth to Luna!', by: 'cartoon', kind: 'cartoon', why: 'A girl who asks why about everything: a science question each time.', src: 'fluentu-pt-cartoons', q: 'O Show da Luna' },
+      { title: 'Fala Gringo', by: 'podcast', kind: 'podcast', why: 'All in Brazilian Portuguese, made for learners. Intermediate.', src: 'refold-pt', q: 'Fala Gringo Portuguese' },
+      { title: '3%', by: 'TV series', kind: 'series', why: 'For later: a thriller full of Brazilian slang.', src: 'fluentu-pt-tv', q: '3% série Netflix trailer' },
+    ],
+  },
   ru: {
     songs: [
       { title: 'В лесу родилась ёлочка', en: 'A little fir tree was born in the forest', by: 'New Year song', kind: 'song', why: 'Slow and sung very clearly: easy to follow and sing along.', src: 'fluentu-ru-songs', q: 'В лесу родилась ёлочка песня' },

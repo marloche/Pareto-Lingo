@@ -48,6 +48,17 @@ const SPRITE = `<svg width="0" height="0" style="position:absolute" aria-hidden=
 <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 19.5v-6M12 19.5V5M19 19.5v-9.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
 <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 4 5v13.5c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 6.5v13.5" stroke="currentColor" stroke-width="2.2"/></symbol>
 <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h3M13 17h7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="7" r="2.6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="2.2"/></symbol>
+<symbol id="i-dumbbell" viewBox="0 0 24 24"><path d="M8 12h8M5.5 7.5v9M8.5 6v12M15.5 6v12M18.5 7.5v9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="4.7" cy="6.5" r="1.5" fill="currentColor"/><circle cx="4.7" cy="12" r="1.5" fill="currentColor"/><circle cx="4.7" cy="17.5" r="1.5" fill="currentColor"/></symbol>
+<symbol id="i-story" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="9" cy="9.2" r="1.7" fill="currentColor"/><path d="M4.8 17l4.4-4.2 3 2.6 3.4-3.8 4 4.4" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+<symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6h14M5 11h14M5 16h8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.8 11.5a6.2 6.2 0 0 0 12.4 0M12 17.7v3" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="i-ear" viewBox="0 0 24 24"><path d="M7 10a5.5 5.5 0 0 1 11 0c0 3.4-3.2 4-3.7 6.6-.5 2.5-1.7 3.9-3.5 3.9-1.7 0-2.7-1.1-2.9-2.6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M10 10.3a2.5 2.5 0 0 1 5 0c0 1.7-2 1.8-2 3.4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="i-blocks" viewBox="0 0 24 24"><rect x="3.5" y="13" width="8" height="7" rx="2" fill="currentColor"/><rect x="13" y="13" width="7.5" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="7.5" y="4" width="9" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8.5h13M13.5 5l3.5 3.5-3.5 3.5M20 15.5H7M10.5 12 7 15.5l3.5 3.5" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 5c4-2.5 7 2 12 0v8.5c-5 2-8-2.5-12 0" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="3" fill="currentColor"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" stroke="currentColor" stroke-width="2.4" fill="none"/></symbol>
 <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor"/></symbol>
@@ -67,7 +78,8 @@ export function injectSprite(): void {
   if (!document.getElementById('mascot-happy')) document.body.insertAdjacentHTML('afterbegin', SPRITE);
 }
 
-export type IconName = 'speaker' | 'x' | 'home' | 'chart' | 'book' | 'sliders' | 'check' | 'lock' | 'dot' | 'spark' | 'chev' | 'back' | 'restart' | 'play' | 'down' | 'up' | 'pen' | 'music' | 'out';
+export type IconName = 'speaker' | 'x' | 'home' | 'chart' | 'book' | 'sliders' | 'check' | 'lock' | 'dot' | 'spark' | 'chev' | 'back' | 'restart' | 'play' | 'down' | 'up' | 'pen' | 'music' | 'out'
+  | 'dumbbell' | 'search' | 'list' | 'story' | 'text' | 'mic' | 'ear' | 'blocks' | 'swap' | 'flag' | 'stop';
 
 /** A decorative icon; the button or link around it carries the accessible name. */
 export const icon = (name: IconName, cls = ''): Html =>

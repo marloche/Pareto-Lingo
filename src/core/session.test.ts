@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canGoBack, stepBack, currentStep, estimateMinutes, introSeen, isOver, planCounts, secondsPerCard, sessionProgress, startSession, summarize, testGraded } from './session.ts';
+import { canGoBack, stepBack, currentStep, dropMode, estimateMinutes, introKnown, introSeen, isOver, planCounts, secondsPerCard, sessionProgress, startSession, summarize, testGraded } from './session.ts';
 import type { Step } from './queue.ts';
 import { AGAIN, GOOD, HARD, type Grade } from './srs.ts';
 import type { Graded } from './study.ts';
@@ -9,7 +9,7 @@ const test = (itemId: string): Step => ({ kind: 'test', itemId, mode: 'read' });
 const intro = (itemId: string): Step => ({ kind: 'intro', itemId });
 // testGraded only reads the key, the grade and `again` from a Graded result.
 const graded = (itemId: string, grade: Grade, again = grade === AGAIN): Graded =>
-  ({ save: [], entry: { at: 0, key: `${itemId}|read`, grade }, again }) as Graded;
+  ({ save: [], entry: { at: 0, key: `${itemId}|read`, grade }, again, unlocked: [] });
 
 describe('a session', () => {
   it('tells reviews from new items', () => {
@@ -40,7 +40,7 @@ describe('a session', () => {
     testGraded(s, graded('n', GOOD));
     testGraded(s, graded('a', GOOD)); // second try doesn't change the first grade
     expect(isOver(s)).toBe(true);
-    expect(summarize(s, 3 * 60_000)).toEqual({ reviews: 2, remembered: 0.5, fresh: 1, minutes: 3 });
+    expect(summarize(s, 3 * 60_000)).toEqual({ reviews: 2, remembered: 0.5, fresh: 1, known: 0, minutes: 3 });
     expect(sessionProgress(s)).toEqual({ reviewsDone: 2, reviews: 2, newDone: 1, fresh: 1 });
   });
 
@@ -74,10 +74,12 @@ describe('going back', () => {
     introSeen(s);
     testGraded(s, graded('a', AGAIN));
     expect(s.steps.map((x) => x.itemId)).toEqual(['n', 'a', 'b', 'c', 'd', 'a', 'e']);
-    expect(stepBack(s)).toEqual(test('a'));
+    expect(stepBack(s)?.graded).toBe(true);
+    expect(currentStep(s)).toEqual(test('a'));
     expect(s.steps.map((x) => x.itemId)).toEqual(['n', 'a', 'b', 'c', 'd', 'e']);
     expect(s.first.has('a|read')).toBe(false);
-    expect(stepBack(s)).toEqual(intro('n'));
+    expect(stepBack(s)?.graded).toBe(false);
+    expect(currentStep(s)).toEqual(intro('n'));
     expect(s.introduced).toBe(0);
     expect(canGoBack(s)).toBe(false);
     expect(stepBack(s)).toBeUndefined();
@@ -92,6 +94,47 @@ describe('going back', () => {
     expect(s.first.get('a|read')).toBe(AGAIN);
     expect(currentStep(s)?.itemId).toBe('a');
     expect(summarize(s, 0).reviews).toBe(2);
+  });
+
+  it('a practice run saves no grades, so none are taken back', () => {
+    const s = startSession([test('a')], 0, 0, 'Alphabet');
+    testGraded(s, graded('a', GOOD));
+    expect(stepBack(s)?.graded).toBe(false);
+  });
+});
+
+describe('“I already know this”', () => {
+  it('drops the item’s test, teaches the next one instead, and can be taken back', () => {
+    const s = startSession([test('r'), intro('n'), intro('m'), test('n'), test('m')], 0, 0);
+    testGraded(s, graded('r', GOOD));
+    introKnown(s, 'o');
+    expect(s.steps.slice(s.at)).toEqual([intro('m'), test('m'), intro('o'), test('o')]);
+    expect([...s.newIds]).toEqual(['m', 'o']);
+    expect(summarize(s, 0).known).toBe(1);
+    expect(stepBack(s)?.graded).toBe(true);
+    expect(s.steps.slice(s.at)).toEqual([intro('n'), intro('m'), test('n'), test('m')]);
+    expect([...s.newIds]).toEqual(['n', 'm']);
+    expect(summarize(s, 0).known).toBe(0);
+  });
+
+  it('just drops the item when there is nothing new left', () => {
+    const s = startSession([intro('n'), test('n')], 0, 0);
+    introKnown(s);
+    expect(isOver(s)).toBe(true);
+  });
+});
+
+describe('“Can’t listen now”', () => {
+  it('leaves out the listening cards still to come', () => {
+    const hear = (itemId: string): Step => ({ kind: 'test', itemId, mode: 'listen' });
+    const s = startSession([hear('a'), test('b'), hear('c'), test('d')], 0, 0);
+    dropMode(s, 'listen');
+    expect(s.steps).toEqual([test('b'), test('d')]);
+    expect(sessionProgress(s).reviews).toBe(2);
+    expect(currentStep(s)).toEqual(test('b'));
+    testGraded(s, graded('b', GOOD));
+    stepBack(s); // going back doesn't bring them round again
+    expect(s.steps).toEqual([test('b'), test('d')]);
   });
 });
 
