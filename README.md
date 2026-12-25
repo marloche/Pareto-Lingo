@@ -4,7 +4,7 @@ A small language-practice app for phone and computer, built on the Pareto princi
 
 **App:** https://marloche.github.io/Pareto-Lingo/
 
-**Status:** Portuguese and Russian work end to end: sounds or alphabet, words, grammar, reading, listening and typing tests, drills, a word library, a reader, progress, offline use and backup (147 unit tests, plus scripted browser runs of every screen). Portuguese also has 29 illustrated, narrated stories. Japanese and Chinese have 20 words each to try the app with. Not yet tried on an iPhone.
+**Status:** Portuguese and Russian work end to end: sounds or alphabet, words, grammar, reading, listening and typing tests, drills, a word library, your own songs and shows, progress, offline use and backup (166 unit tests, plus scripted browser runs of every screen). Portuguese also has 29 illustrated, narrated stories. Japanese and Chinese have 20 words each to try the app with. Not yet tried on an iPhone.
 
 ## The method
 
@@ -29,20 +29,21 @@ A small language-practice app for phone and computer, built on the Pareto princi
 | Read aloud | 240 of the 300 most common Portuguese words, and every story, have recordings of Brazilian speakers. Everything else uses a voice installed on the device only, so nothing you study leaves it. Without a voice for the language the speaker buttons look switched off, and a tap says where to add one for that device. iPhone: Settings → Accessibility → Spoken Content → Voices (and check the silent switch). Windows: Settings → Time & language → Speech → Add voices (Settings links there), then reopen the app. |
 | Back and Restart | The arrow left of X steps back one card (and takes its grade back, so you can answer again). The circle arrow restarts the lesson from card 1 and takes back every answer in it; it is also on the summary until you leave it. Earlier lessons are never changed. |
 | "I know this" | On a new word: skips the lessons for a word you already know. It counts for coverage and comes back once, much later, as a check. |
-| Drills | Practice tab, 10 questions a run: Hear it (which word was it?), Say it (listen, repeat, compare with your own take, grade yourself), Build it (put the words in order), Dictation, the right form (Portuguese and Russian endings) and o or a? / he, she or it?. They use only words you've started. |
+| Drills | Practice tab, 10 questions a run: Hear it (which word was it?), Say it (listen, repeat, compare with your own take, grade yourself), Build it (put the words in order), Dictation, the right form (Portuguese and Russian endings), o or a? / he, she or it?, and Fill the gap (lines of your own songs with a word missing). They use only words you've started. |
 | Tricky words | A word you've forgotten 4 times is marked tricky. Practice and the word list can show only those. |
 | Repeat lessons | Practice tab: repeat a past day's lesson (the last 7 study days), or a topic (Sounds or Alphabet, Words 1–50, 51–100…, Grammar; 20 random cards at a time). Practice never changes when cards come back. |
-| Library | Search every word and all its forms (fui finds ir and ser) in either language; each word has its meanings, examples, your progress and full verb tables. Also grammar, stories, songs and shows. |
+| Library | Search every word and all its forms (fui finds ir and ser) in either language; each word has its meanings, examples, your progress and full verb tables. Also grammar, stories and My media. |
 | Stories | 29 short picture stories in Portuguese from African Storybook, easiest first by the words you know, with a narrator, a slower speed, and English a tap away. |
-| Your own text | Paste a message, a lyric or an article: it shows how much of it you know, and any word can be tapped for its meaning or put next in line. The text stays on the device. |
+| My media | Your own songs and shows, in Portuguese or Russian: paste lyrics (or any text), or add files from the device: a song or video, its words (.lrc, .srt, .vtt) and English subtitles. Before you listen, it shows how much of it you know and the words it repeats most, as bubbles; one tap puts the top ones next in line. In the player the words follow the music: tap a line to replay it, a word for its meaning (the music waits), or use Slow and Repeat line. Lyrics without times: tap along once and each line gets its time. |
+| What My media keeps | Words, times and files stay on the device and are never sent anywhere. The files are stored as they are, so a video takes its full size. A backup holds the words and times, not the files: on another device, add the file again under Change. |
 | Letters | Name plays a recording of the letter's name; Sound has the device voice say it before a vowel (б → ба). Three common words show the letter at the start, middle and end. |
 | Handwriting | Russian, Practice tab → Handwriting: letters (10 studied letters at a time, print forms). Trace the faint letter, capital and small; then write it from memory with its sound and some words (the letter left out) as clues; then Check lays the letter over your writing and you grade yourself. Practice only: nothing is saved. Finger, pen or mouse. |
-| Songs & shows | About 10 songs per language, plus channels, podcasts and cartoons made for learners, each from a learner guide (named on the page) with a one-line reason. Each opens a YouTube search (podcasts: a web search) outside the app. Titles only, no lyrics. |
+| Ideas for songs | My media → Need ideas? has about 10 songs per language, plus channels, podcasts and cartoons made for learners, each from a learner guide (named on the page) with a one-line reason. Each opens a YouTube search (podcasts: a web search) outside the app. Titles only, no lyrics. In Japanese and Chinese this is the Library's "Songs & shows": looking up words in a text needs spaces between them. |
 | Tip of the day | Today shows one learning-habit tip a day (testing yourself, spacing, sleep, subtitles, habits…), each from a study, linked. |
 | Look | "Dreamy sky": a pastel morning sky (a lavender twilight in dark mode, with a moon and fireflies) with drifting clouds, stars and bubbles behind frosted-glass cards. Screens float in; "Got it", "Easy" and a right typed answer burst into sparkles; a finished session rains confetti; tap the mochi for hearts. With the system's "reduce motion" setting on, nothing moves. |
-| Keys (computer) | Space next / show answer · 1–4 grade · Enter check · Backspace back one card · R read aloud (on a letter: its name) · S slowly · K I know this · / search · Esc end session |
+| Keys (computer) | Space next / show answer · 1–4 grade · Enter check · Backspace back one card · R read aloud (on a letter: its name) · S slowly · K I know this · / search · Esc end session. In the player: Space play / pause · ← → line before / after · L repeat the line · S slowly · Esc close. Tapping along: Space or Enter for each line · Backspace undo |
 | Offline | Lessons always work offline. Recordings and stories do once opened, or all at once with Settings → Keep audio and stories on this device (41 MB). |
-| Backup | Settings → Export progress saves one JSON file; Import progress replaces this device's progress with it. Export shows when you last backed up. Once an answer that's in no backup is 7 days old, Today shows a "Back up your progress" chip that opens Export; idle days never trigger it. |
+| Backup | Settings → Export progress saves one JSON file; Import progress replaces this device's progress with it, and adds the songs and shows it holds to the ones here. Export shows when you last backed up. Once an answer that's in no backup is 7 days old, Today shows a "Back up your progress" chip that opens Export; idle days never trigger it. |
 
 ## Develop
 
@@ -127,10 +128,11 @@ src/core/answer.ts         checking typed answers
 src/core/session.ts        one session step by step: requeues, progress, summary, pace
 src/core/practice.ts       practice sets: past lessons and topics
 src/core/hand.ts           handwriting practice: which letters, letter forms, words with the letter left out
-src/core/drills.ts         the six drills: what they ask and what counts as right
+src/core/drills.ts         the drills: what they ask and what counts as right
 src/core/forms.ts          every form of every word: lookups and verb tables
 src/core/search.ts         word search in both languages
 src/core/reader.ts         known / learning / new words in a text
+src/core/lyrics.ts         words of songs and shows: reading .lrc, .srt, .vtt and plain text, words to learn first, gaps
 src/content/listen.ts      the Listen picks and the guides they come from
 src/content/tips.ts        the daily tips and their studies
 src/lang/                  the languages, main one first; answer keys (pt, ru, ja, zh); form tables
@@ -138,11 +140,13 @@ src/store.ts               IndexedDB storage (idb)
 src/main.ts                entry: styles, service worker, update notice
 src/app.ts                 loading, routes, drawing, taps and keys, grading, backup
 src/drill.ts               running a drill
-src/library.ts             the Library: search, words, stories, your own text
+src/library.ts             the Library: search, words, stories
+src/songs.ts               My media: adding, the player, tapping along
 src/media.ts               keeping recordings and stories on the device
-src/ui/audio.ts            playing recordings
+src/ui/audio.ts            playing recordings and lines of your songs
 src/ui/views-drill.ts      Practice tab and the drills
 src/ui/views-library.ts    Library screens
+src/ui/views-songs.ts      My media screens
 src/ui/views-tabs.ts       Today, Progress, Grammar, Listen, Settings, Sources
 src/ui/views-session.ts    new item, reading test, typing test, handwriting, summary
 src/ui/pad.ts              the handwriting pad (canvas strokes)
@@ -153,7 +157,7 @@ src/ui/icons.ts            SVG sprite: the mochi mascot, the icons, the cloud an
 src/ui/sky.ts              the sky behind every screen (drawn once, parallax)
 src/ui/fx.ts               sparkles, hearts and confetti (one canvas)
 src/ui/speech.ts           read aloud with on-device voices only
-src/ui/files.ts            save / open the backup file
+src/ui/files.ts            save / open files
 src/ui/format.ts           intervals, percentages, dates, word tags
 src/style.css              the look: "Dreamy sky" (tokens for light and dark, motion, reduce-motion)
 sw.js                      service worker template (offline cache; byte ranges for audio)

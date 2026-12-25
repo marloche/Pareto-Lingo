@@ -1,6 +1,7 @@
-// Backup file: all progress as one JSON file. Home-screen apps on iPhone keep their storage apart from
+// Backup file: all progress, and the words of your songs and shows (not their sound), as one JSON file. Home-screen apps on iPhone keep their storage apart from
 // Safari, so export / import is how progress moves between devices and survives a reinstall.
 import { reviveCard } from './srs.ts';
+import type { Line, MediaItem } from './lyrics.ts';
 import { DEFAULT_SETTINGS, MODES, ymd, type CardRecord, type Mode, type ReviewEntry, type Settings } from './progress.ts';
 
 export interface Backup {
@@ -10,6 +11,8 @@ export interface Backup {
   settings: Settings;
   cards: CardRecord[];
   log: ReviewEntry[];
+  /** Your songs and shows, without their files. Empty in backups from before there were any. */
+  media: MediaItem[];
 }
 
 /** A backup is due once an answer that's in no backup is this many days old. */
@@ -28,14 +31,29 @@ export function backupDue(log: readonly ReviewEntry[], lastBackup: number | unde
   return Math.floor((now - (lastBackup ?? oldest)) / DAY);
 }
 
-export function makeBackup(settings: Settings, cards: Iterable<CardRecord>, log: readonly ReviewEntry[], now: Date): Backup {
-  return { app: 'pareto-lingo', v: 1, exportedAt: now.toISOString(), settings, cards: [...cards], log: [...log] };
+export function makeBackup(settings: Settings, cards: Iterable<CardRecord>, log: readonly ReviewEntry[], now: Date, media: readonly MediaItem[] = []): Backup {
+  return { app: 'pareto-lingo', v: 1, exportedAt: now.toISOString(), settings, cards: [...cards], log: [...log], media: [...media] };
 }
 
 /** File name for an export, e.g. pareto-lingo-2026-11-17.json (local date). */
 export const backupName = (now: Date) => `pareto-lingo-${ymd(now)}.json`;
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+const time = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : undefined);
+
+/** One song or show from a backup, or nothing when it can't be used. */
+function readMedia(x: unknown): MediaItem[] {
+  if (!isObj(x) || typeof x.id !== 'string' || !/^[\w-]+$/.test(x.id) || typeof x.lang !== 'string' || typeof x.title !== 'string' || !Array.isArray(x.lines)) return [];
+  const lines = x.lines.flatMap((l: unknown): Line[] => {
+    if (!isObj(l) || typeof l.text !== 'string' || !l.text) return [];
+    const [start, end] = [time(l.start), time(l.end)];
+    return [{ text: l.text, ...(start === undefined ? {} : { start }), ...(end === undefined ? {} : { end }), ...(typeof l.en === 'string' ? { en: l.en } : {}), ...(l.gap === true ? { gap: true as const } : {}) }];
+  });
+  const f = x.file;
+  const file = isObj(f) && typeof f.name === 'string' ? { file: { name: f.name, size: time(f.size) ?? 0, ...(f.video === true ? { video: true as const } : {}) } } : {};
+  return lines.length ? [{ id: x.id, lang: x.lang, kind: x.kind === 'show' ? 'show' : 'song', title: x.title, lines, added: time(x.added) ?? 0, ...file }] : [];
+}
 
 /** Reads a backup file. Throws an Error whose message can be shown as is. */
 export function readBackup(text: string): Backup {
@@ -71,5 +89,5 @@ export function readBackup(text: string): Backup {
     (e: unknown): e is ReviewEntry => isObj(e) && typeof e.at === 'number' && typeof e.key === 'string' && [1, 2, 3, 4].includes(e.grade as number),
   );
   const settings: Settings = { ...DEFAULT_SETTINGS, ...(isObj(raw.settings) ? (raw.settings as Partial<Settings>) : {}) };
-  return { app: 'pareto-lingo', v: 1, exportedAt: String(raw.exportedAt ?? ''), settings, cards, log };
+  return { app: 'pareto-lingo', v: 1, exportedAt: String(raw.exportedAt ?? ''), settings, cards, log, media: Array.isArray(raw.media) ? raw.media.flatMap(readMedia) : [] };
 }

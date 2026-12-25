@@ -3,11 +3,13 @@
 import {
   buildQuestions, checkDictation, DRILL_MIN, formQuestions, genderQuestions, hearQuestions, isBuilt, sentenceQuestions, type DrillKind, type Question,
 } from './core/drills.ts';
+import { gapQuestions } from './core/lyrics.ts';
 import type { Html } from './ui/html.ts';
-import { canHear, playFile, record, stopSound } from './ui/audio.ts';
+import { canHear, loadSound, playFile, playPart, record, slowNow, stopSound } from './ui/audio.ts';
 import { unlockSpeech, voiceSteps } from './ui/speech.ts';
 import { drillLock, drillSummary, drillView, studiedWords } from './ui/views-drill.ts';
-import type { Data, DrillRun, Shell } from './ui/state.ts';
+import { partOf } from './ui/views-songs.ts';
+import { myMedia, type Data, type DrillRun, type Shell } from './ui/state.ts';
 import { loadForms } from './library.ts';
 
 /** After a right answer in the o / a drill, the next noun comes by itself. */
@@ -22,12 +24,14 @@ export function makeDrills(app: Shell) {
 
   const question = () => run?.questions[run.at];
 
-  async function start(kind: DrillKind): Promise<void> {
+  /** @param media fill the gap: only this song or show */
+  async function start(kind: DrillKind, media?: string): Promise<void> {
     const d = app.data();
     if (!d) return;
     const studied = studiedWords(d);
     const lock = drillLock(d, kind, studied);
     if (lock === 'voice') return app.toast(`This one needs a ${d.pack.name} voice on this device. ${voiceSteps(d.pack.name)}`, { label: 'OK', run: () => undefined });
+    if (lock === 'media') return app.toast('This one is made from your own songs and shows.', { label: 'Add one', run: () => (location.hash = '#media/add') });
     if (lock) return app.toast(`Learn ${DRILL_MIN} words first, then this opens.`);
     unlockSpeech(); // has to happen inside the tap on iPhone
     const m = d.matcher;
@@ -38,10 +42,16 @@ export function makeDrills(app: Shell) {
     else {
       const forms = await loadForms(d);
       if (kind === 'forms') questions = forms ? formQuestions(d.pack.lang, studied, forms, m) : [];
+      else if (kind === 'gap') {
+        questions = forms ? gapQuestions(myMedia(d).filter((x) => !media || x.id === media), forms, m, d.cards, d.byId) : [];
+        // Their files, ready before the first question asks for one.
+        await Promise.all([...new Set(questions.map((q) => q.media!.id))].map((id) => loadSound(d, id)));
+        if (!questions.length) return app.toast(media ? 'Learn a few of its words first, then this drill has something to ask.' : 'Learn a few words of your songs first, then this drill has something to ask.');
+      }
       else questions = buildQuestions(studied, m, (key) => (forms ? forms.find(key).length > 0 : false));
     }
     if (!questions.length) return app.toast('Not enough words for this one yet. Learn a few more, then try again.');
-    run = { kind, questions, at: 0, startedAt: Date.now(), first: new Map(), checked: false, order: [], typed: '' };
+    run = { kind, questions, at: 0, startedAt: Date.now(), first: new Map(), checked: false, order: [], typed: '', ...(media ? { media } : {}) };
     over = false;
     app.show();
     speakQuestion();
@@ -51,8 +61,19 @@ export function makeDrills(app: Shell) {
   function speakQuestion(slow = false): void {
     const q = question();
     if (!run || !q) return;
+    if (run.kind === 'gap') return playLine(slow, true);
     if (run.kind === 'hear' || run.kind === 'speak' || run.kind === 'dictate') app.say(q.answer, { slow, quiet: true });
     else if (run.checked) app.say(q.ex?.text ?? q.answer, { slow, quiet: true });
+  }
+
+  /** Fill the gap: the line as sung, or read by the voice when there is no file or time for it. */
+  function playLine(slow = false, quiet = false): void {
+    const d = app.data();
+    const q = question();
+    if (!d || !q?.media) return;
+    const part = partOf(d, q.media.id, q.media.line);
+    if (part) playPart(part.src, part.start, part.end, { slow, onFail: () => quiet || app.toast('That line couldn’t play.') });
+    else app.say(q.ex!.text, { slow, quiet });
   }
 
   function answered(right: boolean): void {
@@ -161,7 +182,10 @@ export function makeDrills(app: Shell) {
       const q = question();
       switch (name) {
         case 'drill':
-          void start(el.dataset.kind as DrillKind);
+          void start(el.dataset.kind as DrillKind, el.dataset.media);
+          return true;
+        case 'drill-line':
+          playLine(slowNow(`line:${q?.media?.id}:${q?.media?.line}`));
           return true;
         case 'drill-pick':
           if (run && q?.options && !run.checked) {
@@ -198,7 +222,7 @@ export function makeDrills(app: Shell) {
           next();
           return true;
         case 'drill-again':
-          if (run) void start(run.kind);
+          if (run) void start(run.kind, run.media);
           return true;
         case 'drill-record':
           void toggleRecording();
@@ -224,6 +248,7 @@ export function makeDrills(app: Shell) {
       const k = e.key.toLowerCase();
       if (k === 'r' || k === 's') {
         e.preventDefault();
+        if (run.kind === 'gap') return playLine(k === 's');
         return app.say(run.kind === 'gender' || run.kind === 'hear' ? q.answer : (q.ex?.text ?? q.answer), { slow: k === 's' });
       }
       const n = Number(e.key) - 1;

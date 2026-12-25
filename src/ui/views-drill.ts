@@ -10,14 +10,15 @@ import { count, dayLabel } from './format.ts';
 import { accentKeys, FOCUS, focusIf, meaningOf, sentence, speakButton, tl } from './parts.ts';
 import { allowCards, canHear, canRecord } from './audio.ts';
 import { canSpeak } from './speech.ts';
-import { langInfo, lettersName, wordOf, type Data, type DrillRun } from './state.ts';
+import { art, partOf } from './views-songs.ts';
+import { langInfo, lettersName, myMedia, wordOf, type Data, type DrillRun } from './state.ts';
 
 interface DrillInfo {
   kind: DrillKind;
   title: string;
   hint: string;
   icon: IconName;
-  color: 'mint' | 'sky' | 'lemon' | 'pink';
+  color: 'mint' | 'sky' | 'lemon' | 'pink' | 'lav';
 }
 
 const FORMS_TITLE: Record<string, [string, string]> = { pt: ['Right form', 'vou or vai? pick the form'], ru: ['Right ending', 'pick the case or the form'] };
@@ -37,6 +38,7 @@ export function drillInfo(d: Data): DrillInfo[] {
   );
   if (FORMS_TITLE[lang]) out.push({ kind: 'forms', title: FORMS_TITLE[lang][0], hint: FORMS_TITLE[lang][1], icon: 'swap', color: 'sky' });
   if (GENDER_TITLE[lang]) out.push({ kind: 'gender', title: GENDER_TITLE[lang], hint: 'the gender of nouns', icon: 'spark', color: 'pink' });
+  if (d.forms !== null) out.push({ kind: 'gap', title: 'Fill the gap', hint: 'from your own songs', icon: 'music', color: 'lav' });
   return out;
 }
 
@@ -44,7 +46,8 @@ export function drillInfo(d: Data): DrillInfo[] {
 export const studiedWords = (d: Data): Item[] => d.pack.items.filter((i) => i.kind === 'word' && d.cards.has(cardKey(i.id, 'read')));
 
 /** Why a drill can't be done on this device right now, or undefined when it can. */
-export function drillLock(d: Data, kind: DrillKind, studied: readonly Item[]): 'words' | 'voice' | undefined {
+export function drillLock(d: Data, kind: DrillKind, studied: readonly Item[]): 'words' | 'voice' | 'media' | undefined {
+  if (kind === 'gap' && !myMedia(d).length) return 'media';
   if (studied.length < DRILL_MIN) return 'words';
   if (kind === 'speak' || kind === 'dictate') return canSpeak(d.pack.tts) ? undefined : 'voice';
   if (kind === 'hear') return studied.filter((i) => canHear(d, i.text)).length < DRILL_MIN ? 'voice' : undefined;
@@ -75,7 +78,7 @@ export function practiceView(d: Data, now: Date): Html {
     <div class="tiles lib">
       ${drillInfo(d).map((i) => {
         const lock = drillLock(d, i.kind, studied);
-        const sub = lock === 'words' ? `opens after ${DRILL_MIN} words` : lock === 'voice' ? `needs a ${d.pack.name} voice` : i.hint;
+        const sub = lock === 'words' ? `opens after ${DRILL_MIN} words` : lock === 'voice' ? `needs a ${d.pack.name} voice` : lock === 'media' ? 'add a song first' : i.hint;
         return html`<button class="tile go ${i.color}${lock ? ' locked' : ''}" data-act="drill" data-kind="${i.kind}">${icon(lock ? 'lock' : i.icon)}<b${raw(i.kind === 'gender' ? ` lang="${d.pack.lang}"` : '')}>${i.title}</b><span>${sub}</span></button>`;
       })}
     </div>
@@ -103,6 +106,7 @@ const ASK: Record<DrillKind, string> = {
   dictate: 'Write what you hear.',
   forms: 'Which form fits?',
   gender: 'Which one goes with this word?',
+  gap: 'Which word is missing?',
 };
 
 function bar(run: DrillRun): Html {
@@ -202,6 +206,20 @@ function genderDrill(d: Data, run: DrillRun, q: Question, item: Item): Html {
     ${run.checked ? continueButton : ''}`;
 }
 
+/** A line of one of your songs with a word missing. Hearing the line is part of it. */
+function gapDrill(d: Data, run: DrillRun, q: Question, item: Item): Html {
+  const from = d.media.find((x) => x.id === q.media!.id);
+  const heard = !!partOf(d, q.media!.id, q.media!.line) || canSpeak(d.pack.tts);
+  // Once it's answered, the picture gives its room to the answer.
+  return html`<div class="listen-big">${from && !run.checked ? art(from, 1, 132) : ''}${heard ? html`<button class="pill" data-act="drill-line">${icon('speaker')}Play the line</button>` : ''}</div>
+    <p class="gapline"${focusIf(!run.checked)}>${sentence(d, q.ex!, run.checked ? 'mark' : 'blank')}</p>
+    <p class="hint">from <span lang="${d.pack.lang}">${from?.title ?? ''}</span></p>
+    ${run.checked ? result(run, html`<div class="row"><span lang="${d.pack.lang}">${q.answer}</span></div>${wordOf(item) === q.answer ? '' : html`${tl(d, wordOf(item))}: `}${meaningOf(item)}${q.ex!.en ? html`<br>${q.ex!.en}` : ''}`) : ''}
+    <div class="spacer"></div>
+    ${choices(d, run, q)}
+    ${run.checked ? continueButton : ''}`;
+}
+
 export function drillView(d: Data, run: DrillRun): Html {
   const q = run.questions[run.at];
   const item = d.byId.get(q.itemId)!;
@@ -212,6 +230,7 @@ export function drillView(d: Data, run: DrillRun): Html {
     : run.kind === 'build' ? buildDrill(d, run, q)
     : run.kind === 'dictate' ? dictateDrill(d, run, q)
     : run.kind === 'forms' ? formsDrill(d, run, q, item)
+    : run.kind === 'gap' ? gapDrill(d, run, q, item)
     : genderDrill(d, run, q, item);
   return html`<div class="view session">${bar(run)}
     <div class="chips"><span class="chip lav caps">${info?.title}</span>${run.first.has(q) && !run.checked ? html`<span class="chip lemon caps">Once more</span>` : ''}</div>
@@ -235,6 +254,8 @@ export function drillSummary(d: Data, run: DrillRun): Html {
       : ''}
     <div class="spacer"></div>
     <button class="btn soft" data-act="drill-again">Another round</button>
-    <button class="btn primary" data-act="home" data-to="practice">Back to Practice</button>
+    ${run.media
+      ? html`<button class="btn primary" data-act="drill-end">Back to ${tl(d, d.media.find((x) => x.id === run.media)?.title ?? 'My media')}</button>`
+      : html`<button class="btn primary" data-act="home" data-to="practice">Back to Practice</button>`}
   </div>`;
 }

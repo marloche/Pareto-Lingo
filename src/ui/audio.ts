@@ -1,11 +1,13 @@
-// Sound: a recording that comes with the app where there is one, else a voice on this device. Tapping the
-// same speaker again soon after plays it slowly, for catching what you missed.
+// Sound: a recording that comes with the app where there is one, else a voice on this device; and single
+// lines of your own songs and shows. Tapping the same speaker again soon after plays it slowly, for catching
+// what you missed.
 import type { Allow } from '../core/queue.ts';
 import { canSpeak, speak, stopSpeech } from './speech.ts';
 import { sayable, type Data } from './state.ts';
 
 const VOICE = { normal: 0.9, slow: 0.55 };
-const FILE = { normal: 1, slow: 0.7 };
+/** Recordings and your own files. Slowing down keeps the pitch. */
+export const FILE = { normal: 1, slow: 0.7 };
 /** Tapped again within this time, a speaker plays slowly. */
 const AGAIN_MS = 15_000;
 
@@ -24,13 +26,19 @@ export const allowCards = (d: Data): Allow => (item, mode) =>
 
 export function stopSound(): void {
   stopSpeech();
+  clearInterval(lineTimer);
   if (player && !player.paused) player.pause();
 }
+
+/** Stops a line where the next one starts. */
+let lineTimer: ReturnType<typeof setInterval> | undefined;
 
 /** Plays a file that comes with the app. */
 export function playFile(src: string, o: { slow?: boolean; onFail?: () => void; onEnd?: () => void } = {}): void {
   if (!player || !src) return;
   stopSpeech();
+  clearInterval(lineTimer);
+  player.onloadedmetadata = null;
   player.src = src;
   player.playbackRate = o.slow ? FILE.slow : FILE.normal;
   player.onended = o.onEnd ?? null;
@@ -38,6 +46,40 @@ export function playFile(src: string, o: { slow?: boolean; onFail?: () => void; 
     // Playing something else interrupts this one; that is no failure.
     if ((e as { name?: string }).name !== 'AbortError') o.onFail?.();
   });
+}
+
+/** Plays one line of a song or show: its file from `start` to `end` (in seconds). */
+export function playPart(src: string, start: number, end: number, o: { slow?: boolean; onFail?: () => void } = {}): void {
+  if (!player) return;
+  playFile(src, o);
+  // Before this moment the file has no times yet, and a jump would be lost.
+  player.onloadedmetadata = () => (player.currentTime = start);
+  lineTimer = setInterval(() => {
+    if (player.currentTime >= end) player.pause();
+    if (player.currentTime >= end || player.ended) clearInterval(lineTimer);
+  }, 30);
+}
+
+/** Addresses of the files of your songs and shows that have been opened, to play them by. */
+const files = new Map<string, string>();
+
+/** Gets a song's or show's file ready to play; undefined when it isn't on this device. */
+export async function loadSound(d: Data, id: string): Promise<string | undefined> {
+  if (!files.has(id) && d.sounds.has(id)) {
+    const file = await d.store.file(id).catch(() => undefined);
+    if (file && !files.has(id)) files.set(id, URL.createObjectURL(file));
+  }
+  return files.get(id);
+}
+
+/** The address of a file that `loadSound` has got ready. Playing has to start inside the tap on iPhone, with no wait. */
+export const soundOf = (id: string): string | undefined => files.get(id);
+
+/** Lets go of a file that was deleted or replaced. */
+export function dropSound(id: string): void {
+  const url = files.get(id);
+  if (url) URL.revokeObjectURL(url);
+  files.delete(id);
 }
 
 /** Reads a word or sentence aloud. False when nothing on this device can. */

@@ -75,7 +75,7 @@ export async function boot(el: HTMLElement): Promise<void> {
   listen();
   paint(loadingView('Loading…'));
   try {
-    store = await openStore();
+    store = await openStore(undefined, () => paint(loadingView('Pareto-Lingo is open in another tab, from before an update. Close it, and this one carries on.')));
   } catch {
     paint(errorView('This browser won’t let the app keep your progress: its storage is blocked (private browsing can do this).'));
     return;
@@ -85,7 +85,7 @@ export async function boot(el: HTMLElement): Promise<void> {
 
 /** Reads settings and progress, fetches the language pack, and shows the current route. */
 async function load(): Promise<void> {
-  let [settings, cards, log] = await Promise.all([store.settings(), store.cards(), store.log()]);
+  let [settings, cards, log, mine, sounds] = await Promise.all([store.settings(), store.cards(), store.log(), store.media(), store.fileIds()]);
   // Portuguese became the main language: a device from before that is switched to it, once.
   const moved = toMainLanguage(settings);
   let was: string | undefined;
@@ -105,7 +105,7 @@ async function load(): Promise<void> {
   }
   const [srs, preview] = await Promise.all([makeSrs(settings.retention, true), makeSrs(settings.retention, false)]);
   const matcher = matcherFor(pack.matcher);
-  d = { pack, ...indexPack(pack, matcher), settings, cards, log, srs, preview, matcher, store };
+  d = { pack, ...indexPack(pack, matcher), settings, cards, log, srs, preview, matcher, store, media: mine.sort((a, b) => b.added - a.added), sounds: new Set(sounds) };
   const { forms, stories } = langInfo(pack.lang);
   if (!forms) d.forms = null;
   if (!stories) d.stories = null;
@@ -165,10 +165,12 @@ function parseHash(hash: string): Route {
       return { tab: 'library' };
     case 'words':
     case 'stories':
-    case 'text':
     case 'listen':
       return { tab: 'library', page: name };
+    case 'text': // "Your own text" from before My media
+      return { tab: 'library', page: 'media', id: 'add' };
     case 'grammar':
+    case 'media':
       return id ? { tab: 'library', page: name, id } : { tab: 'library', page: name };
     case 'word':
     case 'story':
@@ -226,6 +228,7 @@ function show(focus: 'screen' | 'keep' = 'screen'): void {
   const keep = focus === 'keep' ? focusedSelector() : undefined;
   render(d);
   redrawPad();
+  if (route.tab === 'library' && !run && !done && !drills.active()) library.shown();
   const key = screenKey();
   if (focus === 'screen' && key !== shownKey) root.querySelector('.app')?.classList.add('enter');
   shownKey = key;
@@ -697,7 +700,7 @@ async function exportProgress(): Promise<void> {
   if (!d) return;
   const now = new Date();
   const name = backupName(now);
-  if (!(await saveFile(name, JSON.stringify(makeBackup(d.settings, d.cards.values(), d.log, now))))) return;
+  if (!(await saveFile(name, JSON.stringify(makeBackup(d.settings, d.cards.values(), d.log, now, d.media))))) return;
   toast(`Saved ${name}`);
   await saveSettings({ lastBackup: now.getTime() }); // ends the reminder until new answers are a week old
 }
@@ -716,7 +719,7 @@ async function importProgress(): Promise<void> {
   const at = new Date(b.exportedAt);
   const from = Number.isNaN(at.getTime()) ? '' : ` from ${ymd(at)}`;
   const ok = confirm(
-    `Replace all progress on this device with the backup${from}? It has ${count(b.cards.length, 'card')} and ${count(b.log.length, 'review')}. This can’t be undone.`,
+    `Replace all progress on this device with the backup${from}? It has ${count(b.cards.length, 'card')} and ${count(b.log.length, 'review')}. This can’t be undone.${b.media.length ? ` Its ${count(b.media.length, 'song or show', 'songs and shows')} are added to yours, without their files.` : ''}`,
   );
   if (!ok) return;
   // A backup from before the main language changed opens in the new one, like the devices themselves did.
@@ -750,9 +753,10 @@ const hideToast = () => {
   if (toastEl) toastEl.hidden = true;
 };
 
-/** A short message at the bottom; with an action, a button too (and it stays longer). */
+/** A short message at the bottom; with an action, a button too (and it stays longer). An empty one clears it. */
 export function toast(text: string, action?: { label: string; run: () => void }): void {
   if (!toastEl) return;
+  if (!text) return hideToast();
   const msg = document.createElement('span');
   msg.textContent = text;
   toastEl.replaceChildren(msg);
@@ -789,7 +793,8 @@ function listen(): void {
       else drills.typed(t.value);
     }
     if (t.id === 'q') library.search(t.value);
-    if (t.id === 'own-text') library.typedText(t.value);
+    if (t.id === 'song-name' || t.id === 'song-words') library.typed(t.id, t.value);
+    if (t.matches('.seek')) library.seek(Number(t.value));
   });
   root.addEventListener('submit', (e) => {
     const form = (e.target as HTMLElement).dataset.form;
@@ -811,11 +816,12 @@ function listen(): void {
   addEventListener('hashchange', () => {
     leave();
     route = parseHash(location.hash);
+    library.left();
     show();
   });
   // Back in the app after a while (the study day may have turned over): refresh the numbers.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && !run && !done && !drills.active() && !isField(document.activeElement)) show('keep');
+    if (document.visibilityState === 'visible' && !run && !done && !drills.active() && !library.playing() && !isField(document.activeElement)) show('keep');
   });
 }
 
@@ -957,7 +963,7 @@ function onKey(e: KeyboardEvent): void {
       setTimeout(() => root.querySelector<HTMLInputElement>('#q')?.focus(), 50);
       return;
     }
-    return library.onKey(e);
+    return library.onKey(e, control);
   }
   if (e.key === 'Escape') {
     e.preventDefault();

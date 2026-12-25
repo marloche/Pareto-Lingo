@@ -1,4 +1,5 @@
-// The Library tab: search, the word list, a word's page, the stories, and reading your own text.
+// The Library tab: search, the word list, a word's page and the stories. (Your own songs and shows are in
+// views-songs.ts.)
 import type { Item } from '../core/types.ts';
 import { cardKey, type CardRecord } from '../core/progress.ts';
 import { readText, textStats, type Piece, type Story, type TextStats } from '../core/reader.ts';
@@ -9,7 +10,7 @@ import { icon, mascot, type IconName } from './icons.ts';
 import { count, interval, wordTags } from './format.ts';
 import { backLink, examples, meaningOf, speakButton, standing, trickyChip, trickyWord, withArticle, wordRow } from './parts.ts';
 import { LISTEN } from '../content/listen.ts';
-import { wordOf, type Data, type LibraryState, type WordFilter } from './state.ts';
+import { myMedia, wordOf, type Data, type LibraryState, type WordFilter } from './state.ts';
 
 /* ---------- The first page: search and what there is ---------- */
 
@@ -38,14 +39,16 @@ export function resultsView(d: Data, s: LibraryState): Html {
 function tiles(d: Data): Html {
   const words = d.kindTotal.word ?? 0;
   const grammar = d.kindTotal.grammar ?? 0;
+  const mine = myMedia(d).length;
   const tile = (href: string, ic: IconName, color: string, title: string, sub: string) =>
     html`<a class="tile go ${color}" href="${href}">${icon(ic)}<b>${title}</b><span>${sub}</span></a>`;
   return html`<div class="tiles lib">
     ${d.stories === null ? '' : tile('#stories', 'story', 'pink', 'Stories', 'pictures and a narrator')}
     ${tile('#words', 'list', 'mint', 'Words', `all ${words.toLocaleString('en-US')}, by how common`)}
     ${grammar ? tile('#grammar', 'book', 'lemon', 'Grammar', count(grammar, 'pattern')) : ''}
-    ${LISTEN[d.pack.lang] ? tile('#listen', 'music', 'sky', 'Songs & shows', 'picked by learner guides') : ''}
-    ${d.matcher.spaced && d.forms !== null ? tile('#text', 'text', 'mint', 'Your own text', 'paste it, tap any word') : ''}
+    ${d.matcher.spaced && d.forms !== null
+      ? tile('#media', 'music', 'sky', 'My media', mine ? `${count(mine, 'song or show', 'songs and shows')}` : 'your own songs and shows')
+      : LISTEN[d.pack.lang] ? tile('#listen', 'music', 'sky', 'Songs & shows', 'picked by learner guides') : ''}
   </div>`;
 }
 
@@ -163,15 +166,14 @@ export function wordView(d: Data, id: string, from?: LibraryState['from']): Html
 
 const STATE_LABEL: Record<string, string> = { known: 'known', learning: 'learning', new: 'new', rare: 'not in the pack', name: 'a name' };
 
-/** A text whose words can be tapped, each underlined by how well you know it. */
-const words = (d: Data, pieces: readonly Piece[], s: LibraryState) =>
-  html`<p class="reader" lang="${d.pack.lang}">${pieces.map((p, i) =>
-    p.word
-      ? html`<button type="button" class="tw ${p.word.state}${s.tapped?.at === i ? ' on' : ''}" data-act="tap" data-i="${i}" aria-label="${p.text}, ${STATE_LABEL[p.word.state]}">${p.text}</button>`
-      : p.text,
-  )}</p>`;
+/** A word of a text that can be tapped, underlined by how well you know it. `i`: its place in the text. */
+export const tapWord = (p: Piece, i: number, on: boolean) =>
+  html`<button type="button" class="tw ${p.word!.state}${on ? ' on' : ''}" data-act="tap" data-i="${i}" aria-label="${p.text}, ${STATE_LABEL[p.word!.state]}">${p.text}</button>`;
 
-const LEGEND = html`<p class="legend sub"><span class="tw learning">learning</span> <span class="tw new">new, in the pack</span> <span class="tw rare">rarer</span></p>`;
+const words = (d: Data, pieces: readonly Piece[], s: LibraryState) =>
+  html`<p class="reader" lang="${d.pack.lang}">${pieces.map((p, i) => (p.word ? tapWord(p, i, s.tapped?.at === i) : p.text))}</p>`;
+
+export const LEGEND = html`<p class="legend sub"><span class="tw learning">learning</span> <span class="tw new">new, in the pack</span> <span class="tw rare">rarer</span></p>`;
 
 /** The word tapped in a text: what it means, and what to do with it. */
 export function peekView(d: Data, s: LibraryState): Html {
@@ -191,7 +193,7 @@ export function peekView(d: Data, s: LibraryState): Html {
   </div>`;
 }
 
-const sure = (x: number) => `${Math.round(x * 100)}%`;
+export const sure = (x: number) => `${Math.round(x * 100)}%`;
 
 /** How much of a text you know already, and a way to learn the rest. */
 function textCard(d: Data, stats: TextStats, what: string): Html {
@@ -211,7 +213,7 @@ const allText = (st: Story) => st.pages.map((p) => p.text).join('\n');
 const storyStats = (d: Data, st: Story) => (d.forms ? textStats(readText(allText(st), d.forms, d.matcher, d.cards)) : undefined);
 const isRead = (d: Data, st: Story) => !!d.settings.read?.includes(`${d.pack.lang}:${st.id}`);
 
-const waiting = (back: Html) => html`<div class="view">${back}${mascot('happy', 96, 'mid')}<p class="hint" role="status">Loading…</p></div>`;
+export const waiting = (back: Html) => html`<div class="view">${back}${mascot('happy', 96, 'mid')}<p class="hint" role="status">Loading…</p></div>`;
 
 /** The next story to read: the first one of the easiest level that isn't read yet. */
 export const nextStory = (d: Data): Story | undefined => d.stories?.stories.find((st) => !isRead(d, st));
@@ -285,32 +287,5 @@ export function storyView(d: Data, id: string, s: LibraryState): Html {
     <div id="peek">${peekView(d, s)}</div>
     <div class="spacer"></div>
     <div class="duo"><button class="link" data-act="story-prev">Back</button><button class="btn primary" data-act="story-next">${s.page === n ? 'Finish' : 'Next page'}</button></div>
-  </div>`;
-}
-
-/* ---------- Your own text ---------- */
-
-export function ownTextView(d: Data, s: LibraryState): Html {
-  const back = backLink('#library', 'Library');
-  if (d.forms === undefined) return waiting(back);
-  if (!d.forms || !d.matcher.spaced) return html`<div class="view">${back}<p class="notice">Reading your own text doesn’t work for ${d.pack.name} yet.</p></div>`;
-  if (!s.reading || !s.text.trim()) {
-    return html`<div class="view">${back}
-      <h1 class="large" tabindex="-1">Your own text</h1>
-      <p class="sub">Paste a message, an article or a song in ${d.pack.name}. You’ll see which words you know, and can tap the others.</p>
-      <textarea id="own-text" class="field" rows="10" lang="${d.pack.lang}" aria-label="Your text in ${d.pack.name}" placeholder="…" spellcheck="false">${s.text}</textarea>
-      <button class="btn primary" data-act="text-read">Read it</button>
-      <p class="foot">The text stays on this device, and is gone when you close the app.</p>
-    </div>`;
-  }
-  const pieces = readText(s.text, d.forms, d.matcher, d.cards);
-  const stats = textStats(pieces);
-  return html`<div class="view">${back}
-    <h1 class="large" tabindex="-1">Your own text</h1>
-    ${stats.words ? textCard(d, stats, 'here') : html`<p class="notice">There are no words in that.</p>`}
-    <div class="card">${words(d, pieces, s)}</div>
-    ${LEGEND}
-    <div id="peek">${peekView(d, s)}</div>
-    <button class="btn soft" data-act="text-edit">Change the text</button>
   </div>`;
 }

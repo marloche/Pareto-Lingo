@@ -1,5 +1,5 @@
-// The Library: finding and browsing words, a word's page, the stories, and reading your own text.
-// ui/views-library.ts draws it; this file loads the files it needs and handles the taps.
+// The Library: finding and browsing words, a word's page, and the stories; your own songs and shows are in
+// songs.ts. ui/views-library.ts draws it; this file loads the files it needs and handles the taps.
 import { Forms, type FormsFile } from './core/forms.ts';
 import { cardKey, type Settings } from './core/progress.ts';
 import { readText, textStats, type StoriesFile, type Story } from './core/reader.ts';
@@ -7,14 +7,13 @@ import { WordIndex } from './core/search.ts';
 import { skipKnown } from './core/study.ts';
 import { playFile, stopSound } from './ui/audio.ts';
 import type { Html } from './ui/html.ts';
-import { storyFile, libraryView, ownTextView, peekView, resultsView, storiesView, storyView, wordListView, wordView } from './ui/views-library.ts';
+import { makeSongs } from './songs.ts';
+import { storyFile, libraryView, peekView, resultsView, storiesView, storyView, wordListView, wordView } from './ui/views-library.ts';
 import { grammarDetailView, grammarView, listenView } from './ui/views-tabs.ts';
 import { langInfo, type Data, type LibraryState, type Route, type Shell, type WordFilter } from './ui/state.ts';
 
 const ROWS = 50;
-const FROM: Record<string, string> = { words: 'Words', story: 'Story', text: 'Your own text' };
-/** Longest text the reader takes; every word in it becomes something to tap. */
-export const TEXT_LIMIT = 20_000;
+const FROM: Record<string, string> = { words: 'Words', story: 'Story' };
 
 async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(path);
@@ -44,7 +43,8 @@ export async function loadStories(d: Data): Promise<void> {
 }
 
 export function makeLibrary(app: Shell) {
-  const s: LibraryState = { query: '', filter: 'all', shown: ROWS, page: 0, english: false, text: '', reading: false };
+  const s: LibraryState = { query: '', filter: 'all', shown: ROWS, page: 0, english: false };
+  const songs = makeSongs(app, { peek: s, learnNext });
   /** The page the state above belongs to, so opening another one starts fresh. */
   let open = '';
   /** The story last open: coming back to it from a word finds its page again. */
@@ -58,10 +58,10 @@ export function makeLibrary(app: Shell) {
     const r = page();
     return r?.page === 'story' ? d.stories?.stories.find((x) => x.id === r.id) : undefined;
   };
-  /** The text being read: the open story page, or your own text. */
+  /** The text being read: the open story page, or a song's words. */
   const reading = (d: Data): string => {
     const st = story(d);
-    return st ? (st.pages[s.page - 1]?.text ?? '') : s.text;
+    return st ? (st.pages[s.page - 1]?.text ?? '') : songs.text(d);
   };
 
   /** Starts a page fresh when it opens, and loads the files it needs. */
@@ -80,11 +80,13 @@ export function makeLibrary(app: Shell) {
     }
     if (r?.page === 'word') {
       // Its back link leads to the page it was opened from (or, from another word, stays as it was).
-      const [, page, id] = was.split('/');
+      const [, page, ...rest] = was.split('/');
+      const id = rest.join('/');
       if (!fromWord) s.from = page ? { href: `#${page}${id ? `/${id}` : ''}`, label: FROM[page] ?? 'Back' } : was ? { href: '#library', label: 'Library' } : undefined;
     }
     // Coming back from a word keeps the list where it was.
     if (r?.page === 'words' && !fromWord) s.shown = ROWS;
+    if (r?.page === 'media') songs.opened(d);
     if (!r || r.page === 'grammar' || r.page === 'listen') return;
     const missing: Promise<unknown>[] = [];
     if (d.forms === undefined && r.page !== 'words') missing.push(loadForms(d));
@@ -111,8 +113,8 @@ export function makeLibrary(app: Shell) {
         return storiesView(d);
       case 'story':
         return storyView(d, r.id ?? '', s);
-      case 'text':
-        return ownTextView(d, s);
+      case 'media':
+        return songs.view(d);
       case 'grammar':
         return r.id ? grammarDetailView(d, r.id) : grammarView(d);
       case 'listen':
@@ -165,12 +167,18 @@ export function makeLibrary(app: Shell) {
     const piece = readText(reading(d), d.forms, d.matcher, d.cards)[at];
     if (!piece?.word) return;
     s.tapped = s.tapped?.at === at ? undefined : { at, text: piece.text, ids: piece.word.ids };
-    app.patch('#peek', peekView(d, s));
-    document.querySelectorAll('.tw.on').forEach((el) => el.classList.remove('on'));
+    peek(d);
     if (s.tapped) {
       document.querySelector(`.tw[data-i="${at}"]`)?.classList.add('on');
       if (d.settings.speak) app.say(piece.text, { quiet: true });
     }
+  }
+
+  /** Shows the tapped word's meaning, or takes it away. */
+  function peek(d: Data): void {
+    app.patch('#peek', peekView(d, s));
+    document.querySelectorAll('.tw.on, .bub.on').forEach((el) => el.classList.remove('on'));
+    songs.peeked(!!s.tapped);
   }
 
   /* ---------- What to learn next ---------- */
@@ -224,14 +232,19 @@ export function makeLibrary(app: Shell) {
 
   return {
     view,
-    /** A story page is open: like a session, it gets the whole screen. */
-    reading: () => page()?.page === 'story' && s.page > 0 && s.page <= (story(app.data()!)?.pages.length ?? 0),
+    /** A story page or a song is open: like a session, it gets the whole screen. */
+    reading: () => songs.full() || (page()?.page === 'story' && s.page > 0 && s.page <= (story(app.data()!)?.pages.length ?? 0)),
+    /** A song's player is open: it draws itself while it plays. */
+    playing: songs.full,
     /** Changes with the page of a story, so each one gets its entrance animation. */
-    key: () => `:${s.page}:${s.reading}`,
+    key: () => `:${s.page}`,
+    /** After every drawing of a Library page. */
+    shown: songs.shown,
+    /** Another page was opened. */
+    left: songs.left,
     search,
-    typedText(value: string): void {
-      s.text = value.slice(0, TEXT_LIMIT);
-    },
+    typed: songs.typed,
+    seek: songs.seek,
     saveNote,
     act(name: string, el: HTMLElement): boolean {
       const d = app.data();
@@ -261,8 +274,7 @@ export function makeLibrary(app: Shell) {
         case 'learn-many':
           if (d?.forms) {
             const st = story(d);
-            const text = st ? st.pages.map((p) => p.text).join('\n') : s.text;
-            learnNext(mostCommon(d, textStats(readText(text, d.forms, d.matcher, d.cards)).fresh).slice(0, 10));
+            if (st) learnNext(mostCommon(d, textStats(readText(st.pages.map((p) => p.text).join('\n'), d.forms, d.matcher, d.cards)).fresh).slice(0, 10));
           }
           return true;
         case 'word-known':
@@ -271,10 +283,14 @@ export function makeLibrary(app: Shell) {
         case 'tap':
           tap(Number(el.dataset.i));
           return true;
-        case 'peek-close':
+        case 'peek-close': {
+          const was = s.tapped;
           s.tapped = undefined;
-          app.show('keep');
+          if (d) peek(d);
+          // Back to the word it was about.
+          document.querySelector<HTMLElement>(was && was.at >= 0 ? `.tw[data-i="${was.at}"]` : `.bub[data-id="${CSS.escape(was?.ids[0] ?? '')}"]`)?.focus({ preventScroll: true });
           return true;
+        }
         case 'story-next':
           turnTo(s.page + 1);
           return true;
@@ -291,23 +307,12 @@ export function makeLibrary(app: Shell) {
           s.english = !s.english;
           app.show('keep');
           return true;
-        case 'text-read':
-          if (!s.text.trim()) document.querySelector<HTMLElement>('#own-text')?.focus();
-          else {
-            s.reading = true;
-            app.show();
-          }
-          return true;
-        case 'text-edit':
-          s.reading = false;
-          s.tapped = undefined;
-          app.show();
-          return true;
       }
-      return false;
+      return songs.act(name, el);
     },
     /** In a story: → and ← turn the page, R reads it again, S slowly, T shows the English, Esc leaves. */
-    onKey(e: KeyboardEvent): void {
+    onKey(e: KeyboardEvent, control = false): void {
+      if (page()?.page === 'media') return songs.onKey(e, control);
       if (page()?.page !== 'story') return;
       const go: Record<string, () => void> = {
         arrowright: () => turnTo(s.page + 1),

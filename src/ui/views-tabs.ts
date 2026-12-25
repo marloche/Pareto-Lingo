@@ -182,7 +182,9 @@ function pickRow(d: Data, p: Pick): Html {
 /** Songs & shows: songs, and shows, channels and podcasts made for learners, in the language you're learning. */
 export function listenView(d: Data): Html {
   const list = LISTEN[d.pack.lang];
-  const head = html`${backLink('#library', 'Library')}<h1 class="large" tabindex="-1">Songs &amp; shows</h1>`;
+  // Languages without My media come here straight from the Library.
+  const mine = d.matcher.spaced && d.forms !== null;
+  const head = html`${mine ? backLink('#media', 'My media') : backLink('#library', 'Library')}<h1 class="large" tabindex="-1">Songs &amp; shows</h1>`;
   if (!list) return html`<div class="view">${head}<p class="sub">No picks for ${d.pack.name} yet.</p></div>`;
   const used = [...new Set([...list.songs, ...list.watch].map((p) => p.src))].map((id) => SOURCES[id]);
   const lyrics = LYRICS[d.pack.lang];
@@ -197,6 +199,7 @@ export function listenView(d: Data): Html {
         <li>Sing along: singing phrases helps them stick.</li>
       </ol>
     </div>
+    ${mine ? html`<a class="btn soft" href="#media/add">Add one to My media</a>` : ''}
     <p class="group-h">Songs</p>
     <div class="list">${list.songs.map((p) => pickRow(d, p))}</div>
     <p class="group-h">Watch &amp; listen</p>

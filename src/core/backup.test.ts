@@ -67,4 +67,17 @@ describe('backup', () => {
   it('names the file by date', () => {
     expect(backupName(new Date(2026, 10, 17, 23, 30))).toBe('pareto-lingo-2026-11-17.json'); // local date, even late in the evening
   });
+
+  it('carries your songs and shows, and still reads backups from before there were any', () => {
+    const song = { id: 'm1', lang: 'pt', kind: 'song' as const, title: 'Nuvem doce', lines: [{ text: 'Olha o céu', start: 1.5, end: 3, en: 'Look at the sky' }, { text: 'Voa', gap: true as const }], added: 5, file: { name: 'a.mp3', size: 9 } };
+    const text = JSON.stringify(makeBackup(DEFAULT_SETTINGS, [], [], t0, [song]));
+    expect(readBackup(text).media).toEqual([song]);
+    const { media: _, ...old } = JSON.parse(text);
+    expect(readBackup(JSON.stringify(old)).media).toEqual([]);
+  });
+
+  it('leaves out songs it can’t read, and never the progress', () => {
+    const raw = { ...makeBackup(DEFAULT_SETTINGS, [], [], t0), media: [null, { id: '../x', lang: 'pt', title: 'x', lines: [{ text: 'a' }] }, { id: 'm2', lang: 'pt', title: 'Ok', lines: [{ text: 'a', start: 'soon' }, 5, { text: '' }] }, { id: 'm3', lang: 'pt', title: 'Empty', lines: [] }] };
+    expect(readBackup(JSON.stringify(raw)).media).toEqual([{ id: 'm2', lang: 'pt', kind: 'song', title: 'Ok', lines: [{ text: 'a' }], added: 0 }]);
+  });
 });

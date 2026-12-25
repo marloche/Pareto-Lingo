@@ -1,5 +1,5 @@
 // Reading: splits a text into words, finds each one in the pack (any form of it), and works out how much of
-// the text you already know. Used by the stories and by "your own text".
+// the text you already know. Used by the stories and by your own songs and shows.
 import type { Forms } from './forms.ts';
 import type { CardRecord } from './progress.ts';
 import type { Matcher } from '../lang/index.ts';
@@ -45,6 +45,13 @@ export interface Piece {
 
 const WORD = /[\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*/gu;
 
+/** Whether a word opens a sentence: nothing, a new line or the end of a sentence comes before it. */
+function opens(text: string, at: number): boolean {
+  let i = at - 1;
+  while (i >= 0 && /["'“”‘’«»(\s—–-]/.test(text[i])) if (text[i--] === '\n') return true;
+  return i < 0 || /[.!?…:]/.test(text[i]);
+}
+
 /** The pack items a spelling can be, likeliest first; tries the bare verb for "ajudá-lo". */
 export function lookUp(word: string, forms: Forms, m: Matcher): readonly string[] {
   const key = m.key(word);
@@ -66,10 +73,7 @@ export function wordState(ids: readonly string[], cards: ReadonlyMap<string, Car
 
 /** Splits a text into words and what is between them, each word looked up. */
 export function readText(text: string, forms: Forms, m: Matcher, cards: ReadonlyMap<string, CardRecord>): Piece[] {
-  const found = [...text.matchAll(WORD)].map((x) => {
-    const before = text.slice(0, x.index).replace(/["'“”‘’«»(\s—–-]+$/u, '');
-    return { at: x.index, text: x[0], starts: !before || /[.!?…:]$/.test(before), capital: /^\p{Lu}/u.test(x[0]) };
-  });
+  const found = [...text.matchAll(WORD)].map((x) => ({ at: x.index, text: x[0], starts: opens(text, x.index), capital: /^\p{Lu}/u.test(x[0]) }));
   // A capital in the middle of a sentence means a name; the same word is a name at the start of one too.
   const names = new Set(found.filter((w) => w.capital && !w.starts && !lookUp(w.text, forms, m).length).map((w) => m.key(w.text)));
   const out: Piece[] = [];

@@ -6,6 +6,7 @@ import type { Session, Summary } from '../core/session.ts';
 import type { Verdict } from '../core/answer.ts';
 import type { checkDictation, DrillKind, Question } from '../core/drills.ts';
 import type { Forms } from '../core/forms.ts';
+import type { Line, MediaItem, MediaKind } from '../core/lyrics.ts';
 import type { StoriesFile } from '../core/reader.ts';
 import type { WordIndex } from '../core/search.ts';
 import type { Matcher } from '../lang/index.ts';
@@ -39,9 +40,14 @@ export interface Data {
   stories?: StoriesFile | null;
   /** Built on the first search. */
   index?: WordIndex;
+  /** Your songs and shows, in every language, newest first. */
+  media: MediaItem[];
+  /** Ids of the ones whose sound or video is on this device. */
+  sounds: Set<string>;
 }
 
-export type LibraryPage = 'words' | 'word' | 'stories' | 'story' | 'grammar' | 'listen' | 'text';
+/** `media` pages by their id: none (the shelf), "add", "<item>", "<item>/listen", "<item>/tap", "<item>/change". */
+export type LibraryPage = 'words' | 'word' | 'stories' | 'story' | 'grammar' | 'listen' | 'media';
 export type Route =
   | { tab: 'today' | 'practice' | 'progress' }
   | { tab: 'library'; page?: LibraryPage; id?: string }
@@ -64,9 +70,43 @@ export interface LibraryState {
   english: boolean;
   /** The word tapped in a text: the piece's place, the text and the pack items it can be. */
   tapped?: { at: number; text: string; ids: readonly string[] };
-  /** Your own text, and whether it is being read (rather than typed). */
+}
+
+/** A song or show being added or changed. */
+export interface Draft {
+  /** The item being changed; none while adding. */
+  id?: string;
+  way: 'paste' | 'files';
+  kind: MediaKind;
+  title: string;
+  /** Its words as typed, or as they were in the file. */
   text: string;
-  reading: boolean;
+  /** Changing: the text as it was, to tell whether the words changed at all. */
+  was?: string;
+  /** The file the words came from. */
+  wordsName?: string;
+  /** English subtitles, and the file they came from. */
+  en?: { name: string; lines: Line[] };
+  sound?: { file: File; video: boolean };
+  /** Changing: delete the sound it has. */
+  noSound?: boolean;
+  /** Files are being read, or it is being saved. */
+  busy?: boolean;
+}
+
+/** Your songs and shows (src/songs.ts). Kept in memory only. */
+export interface SongsState {
+  filter: 'all' | MediaKind;
+  draft?: Draft;
+  /** The player: the line being sung, and its switches. */
+  line: number;
+  playing: boolean;
+  slow: boolean;
+  repeat: boolean;
+  english: boolean;
+  /** Tapping along: when each line so far started. The next one to tap is `marks.length`. */
+  marks: number[];
+  begun: boolean;
 }
 
 /** A drill being done (src/drill.ts). */
@@ -84,6 +124,8 @@ export interface DrillRun {
   picked?: string;
   /** Sentence building: places in `tiles` of the words picked, in order. */
   order: number[];
+  /** Fill the gap: the one song or show it is about, or none for all of them. */
+  media?: string;
   /** Dictation: the text typed, and each word of the sentence marked once it's checked. */
   typed: string;
   marks?: ReturnType<typeof checkDictation>['words'];
@@ -165,6 +207,9 @@ export interface Shell {
 
 /** What the pack calls its `letter` items: "Alphabet" (Russian) or "Sounds" (Portuguese). */
 export const lettersName = (d: Data) => d.pack.letters ?? 'Alphabet';
+
+/** Your songs and shows in the language in use. */
+export const myMedia = (d: Data): MediaItem[] => d.media.filter((x) => x.lang === d.pack.lang);
 
 /** The word as shown: with stress marks where the pack has them. */
 export const wordOf = (item: Item) => item.stressed ?? item.text;

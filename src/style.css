@@ -43,6 +43,9 @@
   /* The mochi. */
   --mochi: #FFF5F7; --mochi-line: #EBC2CE; --blush: #F8B2C5; --leaf: #8FD4AB; --stem: #69BB8A; --eye: #3B3350;
 
+  /* Your songs: the records, and the light on the word bubbles. */
+  --vinyl: #5B5AA6; --groove: rgba(255, 255, 255, .28); --shine: rgba(255, 255, 255, .95);
+
   --shadow: 0 12px 32px -12px rgba(70, 86, 170, .28), 0 2px 8px rgba(70, 86, 170, .06);
   --glow: 0 10px 26px -8px rgba(170, 130, 255, .55);
   --radius: 1.75rem;
@@ -77,6 +80,7 @@
     --coral: #7E4256; --coral-ink: #FFD9D2;
     --lav: #4E3F92; --lav-ink: #E6DDFF;
     --hl: #8A4E86; --bar: #9A7AF0; --u-learning: #FFD968; --u-new: #FF9DC8;
+    --vinyl: #23245E; --groove: rgba(255, 255, 255, .2); --shine: rgba(255, 255, 255, .35);
     --shadow: 0 14px 34px -14px rgba(10, 8, 40, .55), 0 2px 8px rgba(10, 8, 40, .2);
     --glow: 0 10px 26px -8px rgba(255, 140, 210, .45);
     color-scheme: dark;
@@ -570,6 +574,7 @@ body:has(.in-session) .toast { bottom: auto; top: calc(env(safe-area-inset-top, 
 .tile.pink { background: linear-gradient(160deg, var(--sheen), transparent 70%), var(--pink); color: var(--pink-ink); }
 .tile.lemon { background: linear-gradient(160deg, var(--sheen), transparent 70%), var(--lemon); color: var(--lemon-ink); }
 .tile.sky { background: linear-gradient(160deg, var(--sheen), transparent 70%), var(--sky); color: var(--sky-ink); }
+.tile.lav { background: linear-gradient(160deg, var(--sheen), transparent 70%), var(--lav); color: var(--lav-ink); }
 .gain .bar { height: 1rem; position: relative; margin-top: 0.625rem; }
 .gain .bar i { position: absolute; left: 0; top: 0; bottom: 0; }
 .gain .bar i.new { background: var(--mint-ink); opacity: .45; box-shadow: none; animation: none; }
@@ -823,6 +828,142 @@ h1.word { margin: 0; }
 .bank .tilew:disabled { opacity: .25; }
 .dict .missing { text-decoration: underline wavy; text-underline-offset: 0.2em; }
 .dict .accent { text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* ---------- My media: the shelf, a song's words, tapping along, the player ---------- */
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 1.25rem 0.75rem; }
+.perchitem { display: flex; flex-direction: column; align-items: center; text-align: center; text-decoration: none; min-width: 0; transition: transform .25s var(--spring); }
+.perchitem:active { transform: scale(.96); }
+.perchitem b { font-size: 1.02rem; line-height: 1.2; margin-top: 0.5rem; max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.perchitem .by { font-size: 0.8125rem; color: var(--ink-soft); }
+.perchitem .know { font-size: 0.8125rem; font-weight: 700; color: var(--lav-ink); }
+.oncloud { position: relative; isolation: isolate; display: grid; place-items: center; padding-bottom: 0.75rem; }
+.oncloud::after {
+  content: ""; position: absolute; z-index: -1; left: -14%; right: -14%; bottom: 0; height: 44%; background: var(--cloud-solid);
+  -webkit-mask: var(--cloud-mask) center / 100% 100% no-repeat; mask: var(--cloud-mask) center / 100% 100% no-repeat;
+}
+.disc { display: block; position: relative; filter: drop-shadow(0 8px 14px rgba(90, 80, 170, .28)); }
+.spin { transform-origin: 60px 60px; }
+.playing .spin { animation: twirl 5s linear infinite; }
+.ideas { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; font-size: 0.9rem; padding: 0.5rem 0.25rem; min-height: 2.75rem; }
+.ideas .chev { margin-left: auto; width: 1rem; height: 1rem; }
+.first { margin-top: 1.25rem; display: grid; justify-items: center; gap: 0.5rem; }
+a.pill { text-decoration: none; }
+
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.way {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; min-height: 5.25rem; padding: 0.5rem;
+  border-radius: 2.6rem 2.6rem 1.4rem 1.4rem; background: var(--glass); border: 1px solid var(--glass-edge); font-size: 0.8125rem; color: var(--ink-soft);
+}
+.way b { font-size: 1rem; color: var(--ink); }
+.way.on { background: var(--grad); box-shadow: var(--glow); }
+.way.on, .way.on b { color: var(--on-primary); }
+.lab { font-weight: 600; font-size: 0.9rem; margin-bottom: -0.65rem; }
+.lab .by { display: block; font-weight: 500; font-size: 0.8125rem; color: var(--ink-soft); }
+.attach, .attach:first-child { border: 1.5px dashed var(--lav-ink); border-radius: 1.25rem; padding: 0.6rem 1rem; }
+.li .fname { overflow-wrap: anywhere; font-weight: 700; }
+.view > .link { align-self: center; }
+
+.songtop { display: flex; align-items: center; gap: 1.1rem; }
+.songtop > div { min-width: 0; }
+.songtop .disc { flex: none; }
+.songtop .gtitle { margin: 0 0 0.35rem; font-size: 1.5rem; overflow-wrap: anywhere; }
+.songtop p { font-size: 0.9rem; color: var(--ink-soft); }
+.songtop .big { font-size: 2.1rem; line-height: 1; text-shadow: none; }
+.then { margin-top: 0.35rem; }
+.then b { color: var(--lav-ink); font-size: 1rem; }
+.bubbles { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.3rem 0.35rem; }
+/* A word of the song: the bigger, the more often it comes up. */
+.bub {
+  width: var(--d); height: var(--d); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; color: var(--ink);
+  background: radial-gradient(circle at 30% 24%, var(--shine) 0 5%, transparent 12%), radial-gradient(circle, var(--glass-hi) 50%, rgba(205, 180, 255, .4) 76%, rgba(255, 185, 215, .55) 90%, rgba(160, 212, 255, .65));
+  box-shadow: inset 0 0 12px var(--sheen), 0 8px 16px -8px rgba(90, 90, 190, .4); transition: transform .25s var(--spring);
+}
+.bub:active { transform: scale(.93); }
+.bub b { font-size: var(--f); }
+.bub.learning b { text-decoration: underline dashed var(--u-learning) 2px; text-underline-offset: 0.2em; }
+.bub.on { outline: 3px solid var(--lav-ink); outline-offset: 1px; }
+.bub span:not(.sr-only) { font-size: 0.8125rem; color: var(--ink-soft); max-width: 86%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.enter .bub { animation: pop .55s var(--spring) backwards; }
+.bub:nth-child(3n + 2) { animation-delay: 90ms; }
+.bub:nth-child(3n) { animation-delay: 180ms; }
+
+/* The player fills the screen: the words scroll, the controls stay. */
+.view.player { height: 100vh; height: 100dvh; gap: 0.75rem; }
+.player .ptitle { flex: 1; min-width: 0; text-align: center; font-size: 1rem; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sessionbar a.x { text-decoration: none; }
+.sessionbar .mini-disc, .sessionbar .tm { flex: none; min-width: 2.75rem; }
+.lyrics {
+  flex: 1; min-height: 8rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0.5rem 0; position: relative;
+  -webkit-mask: linear-gradient(transparent, #000 0.75rem calc(100% - 1.5rem), transparent); mask: linear-gradient(transparent, #000 0.75rem calc(100% - 1.5rem), transparent);
+}
+.lyrics::-webkit-scrollbar { display: none; }
+.ly { display: flex; align-items: flex-start; gap: 0.35rem; color: var(--ink-soft); padding: 0 0.25rem; }
+.ly.verse { margin-top: 1.25rem; }
+.long .ly { content-visibility: auto; contain-intrinsic-size: auto 2.9rem; }
+.ly p { font-size: 1.125rem; line-height: 1.5; padding: 0.55rem 0; min-width: 0; overflow-wrap: anywhere; transition: font-size .25s; }
+.ly.cur { color: var(--ink); }
+.ly.cur p { font-size: 1.5rem; font-weight: 700; line-height: 1.35; }
+.ly .en { display: none; font-size: 1rem; font-weight: 500; }
+/* English shows under the line being said; with nothing playing, under all of them. */
+.lyrics.english .ly.cur .en, .lyrics.english:not(.timed) .en { display: block; }
+.jump { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; flex: none; color: var(--lav-ink); border-radius: 50%; }
+.jump .icon { width: 1.1rem; height: 1.1rem; }
+.ly.cur .jump { background: var(--lav); }
+.screen { flex: none; border-radius: 1.4rem; overflow: hidden; border: 4px solid var(--vinyl); box-shadow: var(--shadow); background: #000; }
+.screen video { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 42dvh; object-fit: contain; }
+.player #peek:not(:empty) { position: static; max-height: 45dvh; overflow-y: auto; border-radius: var(--radius); }
+.dock { flex: none; display: grid; gap: 0.6rem; }
+.dock .bar { height: 0.6rem; flex: none; }
+.dock .bar i { transition: width .2s linear; }
+.dockrow .pill { white-space: normal; text-align: center; min-width: 0; line-height: 1.2; }
+.dockrow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; justify-items: center; gap: 0.5rem; }
+.dockrow.one { grid-template-columns: auto; }
+.bigplay { width: 4.5rem; height: 4.5rem; border-radius: 50%; background: var(--grad); color: var(--on-primary); display: grid; place-items: center; box-shadow: var(--glow); transition: transform .25s var(--spring); }
+.bigplay:active { transform: scale(.92); }
+.bigplay .icon { width: 2rem; height: 2rem; }
+.pill.toggle[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); }
+/* The place in the song. It looks like the progress bar; the area that takes a touch is 44 px tall. */
+.seek { -webkit-appearance: none; appearance: none; width: 100%; height: 2.75rem; margin: -0.75rem 0; background: none; cursor: pointer; --p: 0%; }
+.seek::-webkit-slider-runnable-track { height: 0.6rem; border-radius: 999px; background: linear-gradient(90deg, var(--g1), var(--g2) 50%, var(--g3)) 0 0 / var(--p) 100% no-repeat, var(--track); }
+.seek::-moz-range-track { height: 0.6rem; border-radius: 999px; background: linear-gradient(90deg, var(--g1), var(--g2) 50%, var(--g3)) 0 0 / var(--p) 100% no-repeat, var(--track); }
+.seek::-webkit-slider-thumb { -webkit-appearance: none; width: 1.25rem; height: 1.25rem; margin-top: -0.325rem; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 8px rgba(80, 60, 160, .45); }
+.seek::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border: 0; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 8px rgba(80, 60, 160, .45); }
+
+.syncwrap { text-align: center; display: grid; gap: 0.75rem; padding: 0.75rem 0 0.25rem; }
+.was { color: var(--ink-soft); font-size: 1.125rem; }
+.is { font-size: 1.75rem; font-weight: 700; line-height: 1.3; }
+.tapbig {
+  align-self: center; flex: none; width: min(15.5rem, 34dvh); height: min(15.5rem, 34dvh); border-radius: 50%; display: grid; place-items: center; align-content: center; gap: 0.6rem;
+  background: radial-gradient(circle at 30% 22%, var(--shine) 0 4%, transparent 10%), radial-gradient(circle, var(--glass-hi) 56%, rgba(205, 180, 255, .45) 78%, rgba(255, 185, 215, .6) 90%, rgba(160, 212, 255, .7));
+  box-shadow: var(--glow); transition: transform .2s var(--spring);
+}
+.tapbig:active { transform: scale(.95); }
+.tapbig .mascot { max-width: 52%; height: auto; }
+.tapbig b { font-size: 1.05rem; max-width: 9.5rem; line-height: 1.25; }
+.player:has(.tapbig) .screen { align-self: center; width: min(100%, 16rem); }
+.view:has(.gapline) .opt.dim { display: none; }
+.gapline { font-family: var(--display); font-size: 1.75rem; font-weight: 700; text-align: center; line-height: 1.35; overflow-wrap: anywhere; }
+
+/* On a phone held sideways the page scrolls, and the controls stick to the bottom. */
+@media (max-height: 560px) {
+  .view.player { height: auto; }
+  .lyrics { overflow: visible; -webkit-mask: none; mask: none; }
+  .dock { position: sticky; bottom: 0.5rem; z-index: 4; padding: 0.75rem; border-radius: 1.5rem; background: var(--card); box-shadow: var(--shadow); }
+  .dock .bigplay { width: 3rem; height: 3rem; }
+  /* With the English switch there are two rows; here they share one. */
+  .dock:has(.dockrow.one) { grid-template-columns: auto 1fr; align-items: center; }
+  .dock:has(.dockrow.one) .seek { grid-column: 1 / -1; }
+}
+/* The narrowest phones, or large text on them. */
+@media (max-width: 350px) {
+  .songtop { flex-direction: column; text-align: center; gap: 0.5rem; }
+  .player .bigplay { width: 3.75rem; height: 3.75rem; }
+}
+/* The moon would shine through the words. */
+@media (prefers-color-scheme: dark) {
+  body:has(.lyrics, .songtop, .syncwrap) .sun::before { display: none; }
+  .ly, .syncwrap, .songtop, .perchitem, .ideas, .lab, .gapline { text-shadow: 0 0 2px #2B2A68, 0 0 5px #2B2A68, 0 0 9px #2B2A68; }
+}
 
 /* Reviews in the next 7 days: one bar a day, its number on top. */
 .cols { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); }

@@ -6,7 +6,7 @@ import type { Matcher } from '../lang/index.ts';
 import { drillSlots, isDerived, sameInEnglish, slotLabel } from '../lang/tables.ts';
 import { editDistance } from './answer.ts';
 
-export type DrillKind = 'hear' | 'speak' | 'build' | 'dictate' | 'forms' | 'gender';
+export type DrillKind = 'hear' | 'speak' | 'build' | 'dictate' | 'forms' | 'gender' | 'gap';
 
 export interface Question {
   itemId: string;
@@ -20,6 +20,8 @@ export interface Question {
   tiles?: string[];
   /** Forms: what the answer is ("eu · now"), shown once it's answered. */
   note?: string;
+  /** Fill the gap: the song or show it is from, and which of its lines. */
+  media?: { id: string; line: number };
 }
 
 /** Questions in one run. */
